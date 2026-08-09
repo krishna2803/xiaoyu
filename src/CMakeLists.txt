@@ -1,6 +1,12 @@
+file(GLOB_RECURSE XIAOYU_SOURCES CONFIGURE_DEPENDS
+  ${CMAKE_CURRENT_SOURCE_DIR}/*.cc
+  ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/*.cxx
+)
+
 add_executable(
   xiaoyu
-  main.cc
+  ${XIAOYU_SOURCES}
 )
 
 target_link_libraries(
