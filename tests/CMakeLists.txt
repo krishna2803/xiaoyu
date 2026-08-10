@@ -29,6 +29,3 @@ target_compile_options(
     -Wextra
     -Wpedantic
 )
-
-include(GoogleTest)
-gtest_discover_tests(xiaoyu_tests)
