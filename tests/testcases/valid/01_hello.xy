@@ -1,0 +1,7 @@
+// hello world
+
+import io.cwrite;
+
+fun main {
+  cwrite "hello world!";
+}

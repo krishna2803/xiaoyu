@@ -1,0 +1,31 @@
+import io;
+import rand;
+import time;
+import string;
+
+fun main {
+  rand.seed time.now;
+  let num = rand.next_int;
+
+  io.cwrite "Enter a number: ";
+
+  let mut guess = num + 1;
+  let mut attempts = 1;
+
+  loop until num != guess {
+    guess = io.cread;
+    guess = guess as int;
+
+    if guess < num {
+      io.cwriteln "higher";
+    } else {
+      if guess > num {
+        io.cwriteln "lower";
+      } else {
+        cwriteln "you won in " attempts " attempts!";
+      }
+    }
+
+    attempts = attempts + 1;
+  }
+}
