@@ -1,7 +1,7 @@
-// hello world
+// first words
 
 import io.cwrite;
 
 fun main {
-  cwrite "hello world!";
+  cwrite "hello, xiaoyu";
 }

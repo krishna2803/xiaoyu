@@ -1,0 +1,15 @@
+import io;
+import rand;
+
+fun main {
+  rand.seed time.now;
+  let mut guess = 0;
+  loop until guess == 7 {
+    guess = io.cread;
+    if guess < 7 {
+      io.cwriteln "higher";
+    } else {
+      io.cwriteln "lower";
+    }
+  }
+}

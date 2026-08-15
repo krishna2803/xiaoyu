@@ -1,7 +1,5 @@
 file(GLOB_RECURSE XIAOYU_TEST_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/*.cc
-  ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/*.cxx
 )
 
 add_executable(
@@ -33,34 +31,26 @@ target_compile_options(
 include(GoogleTest)
 gtest_discover_tests(xiaoyu_tests)
 
-file(GLOB VALID_SAMPLE_FILES
-  RELATIVE ${CMAKE_SOURCE_DIR}
+file(GLOB XY_OK
   ${CMAKE_SOURCE_DIR}/tests/testcases/valid/*.xy
 )
 
-foreach(sample_rel ${VALID_SAMPLE_FILES})
-  get_filename_component(sample_abs "${CMAKE_SOURCE_DIR}/${sample_rel}" ABSOLUTE)
-  get_filename_component(sample_name "${sample_abs}" NAME_WE)
-
-  add_test(
-    NAME lexer_valid_${sample_name}
-    COMMAND $<TARGET_FILE:xiaoyu> ${sample_abs}
+foreach(sample ${XY_OK})
+  get_filename_component(sample_name "${sample}" NAME_WE)
+  add_test(NAME xy.ok.${sample_name} COMMAND $<TARGET_FILE:xiaoyu> ${sample})
+  set_tests_properties(xy.ok.${sample_name} PROPERTIES
+    FAIL_REGULAR_EXPRESSION ": error:"
   )
 endforeach()
 
-file(GLOB INVALID_SAMPLE_FILES
-  RELATIVE ${CMAKE_SOURCE_DIR}
+file(GLOB XY_ERR
   ${CMAKE_SOURCE_DIR}/tests/testcases/invalid/*.xy
 )
 
-foreach(sample_rel ${INVALID_SAMPLE_FILES})
-  get_filename_component(sample_abs "${CMAKE_SOURCE_DIR}/${sample_rel}" ABSOLUTE)
-  get_filename_component(sample_name "${sample_abs}" NAME_WE)
-
-  add_test(
-    NAME lexer_invalid_${sample_name}
-    COMMAND $<TARGET_FILE:xiaoyu> ${sample_abs}
+foreach(sample ${XY_ERR})
+  get_filename_component(sample_name "${sample}" NAME_WE)
+  add_test(NAME xy.err.${sample_name} COMMAND $<TARGET_FILE:xiaoyu> ${sample})
+  set_tests_properties(xy.err.${sample_name} PROPERTIES
+    PASS_REGULAR_EXPRESSION ": error:"
   )
-
-  set_tests_properties(lexer_invalid_${sample_name} PROPERTIES WILL_FAIL TRUE)
 endforeach()

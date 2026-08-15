@@ -1,4 +1,3 @@
 fun main {
-  cwrite "hello
-world";
+  cwrite "still open
 }

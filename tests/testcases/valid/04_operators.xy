@@ -1,0 +1,15 @@
+fun shift(x: i32, n: i32) -> i32 {
+  return x << n >> 1;
+}
+
+fun mask(a: u8, b: u8) -> u8 {
+  return a & b | a ^ b;
+}
+
+fun cmp(x: i32, y: i32) -> bool {
+  return x <= y && y >= x || x != y && !(x == y);
+}
+
+fun tick {
+  ` + - * / % ~ ?
+}

@@ -1,0 +1,12 @@
+let n = 69;
+let million = 1'000'000;
+let hex = 0x2A;
+let oct = 0o52;
+let bits = 0b1010'0001;
+let tiny = 7u8;
+let wide = 42isize;
+let pi = 1.5e-4f64;
+let one = 1.;
+let sci = 1e+4;
+let tagged = 1f32;
+cwrite "ok\n";
