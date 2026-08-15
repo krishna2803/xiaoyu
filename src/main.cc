@@ -4,7 +4,6 @@
 #include <iostream>
 #include <iterator>
 #include <string>
-#include <vector>
 
 int main(int argc, char **argv) {
   if (argc != 2) {
@@ -22,12 +21,12 @@ int main(int argc, char **argv) {
   const std::string source{std::istreambuf_iterator<char>(in),
                            std::istreambuf_iterator<char>()};
   xiaoyu::Lexer lexer(source, path);
-  std::vector<xiaoyu::Token> tokens = lexer.tokenize();
-  if (lexer.has_error()) {
-    std::cerr << lexer.error().format() << "\n";
+  auto result = lexer.tokenize();
+  if (!result) {
+    std::cerr << result.error().format() << "\n";
     return 1;
   }
 
-  xiaoyu::print_token_table(tokens);
+  xiaoyu::print_token_table(*result);
   return 0;
 }

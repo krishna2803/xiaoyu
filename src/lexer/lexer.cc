@@ -1,11 +1,11 @@
 #include "lexer/lexer.hh"
 
 #include <algorithm>
-#include <cctype>
+#include <array>
 #include <format>
-#include <iomanip>
-#include <iostream>
+#include <print>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -24,6 +24,11 @@ constexpr bool is_whitespace(char c) {
   return c == ' ' || c == '\t' || c == '\n' || c == '\r';
 }
 
+constexpr bool is_ascii_print(char c) {
+  auto u = static_cast<unsigned char>(c);
+  return u >= 0x20 && u <= 0x7E;
+}
+
 constexpr int digit_value(char c, int radix) {
   int value = -1;
   if (c >= '0' && c <= '9') {
@@ -39,64 +44,18 @@ constexpr int digit_value(char c, int radix) {
   return value;
 }
 
-constexpr bool is_float_suffix(std::string_view suffix) {
-  return suffix == "f32" || suffix == "f64";
-}
-
-constexpr std::string_view kLiteralSuffixes[] = {
-    "isize", "usize", "i128", "u128", "i16", "u16", "i32",
-    "u32",   "i64",   "u64",  "f32",  "f64", "i8",  "u8",
+struct Suffix {
+  std::string_view text;
+  bool floating;
 };
 
-constexpr std::size_t digits_for(std::size_t value) {
-  std::size_t digits = 1;
-  while (value >= 10) {
-    value /= 10;
-    ++digits;
-  }
-  return digits;
-}
-
-constexpr std::string render_lexeme(const std::string &in,
-                                    std::size_t max_len = 40) {
-  std::string out;
-  out.reserve(std::min(in.size() + 8, max_len + 3));
-
-  auto append_hex = [&](unsigned char c) {
-    static const char *hex = "0123456789abcdef";
-    out += "\\x";
-    out.push_back(hex[(c >> 4) & 0xF]);
-    out.push_back(hex[c & 0xF]);
-  };
-
-  for (unsigned char c : in) {
-    if (out.size() >= max_len) {
-      out += "...";
-      break;
-    }
-    switch (c) {
-    case '\\':
-      out += "\\\\";
-      break;
-    case '\n':
-      out += "\\n";
-      break;
-    case '\t':
-      out += "\\t";
-      break;
-    case '\r':
-      out += "\\r";
-      break;
-    default:
-      if (std::isprint(c) != 0) {
-        out += static_cast<char>(c);
-      } else {
-        append_hex(c);
-      }
-    }
-  }
-  return out;
-}
+constexpr std::array kSuffixes{
+    Suffix{"isize", false}, Suffix{"usize", false}, Suffix{"i128", false},
+    Suffix{"u128", false},  Suffix{"i16", false},   Suffix{"u16", false},
+    Suffix{"i32", false},   Suffix{"u32", false},   Suffix{"i64", false},
+    Suffix{"u64", false},   Suffix{"f32", true},    Suffix{"f64", true},
+    Suffix{"i8", false},    Suffix{"u8", false},
+};
 
 } // namespace
 
@@ -108,19 +67,18 @@ std::string LexError::format() const {
 Lexer::Lexer(std::string_view source, std::string_view filename)
     : source_(source), filename_(filename) {}
 
-std::vector<Token> Lexer::tokenize() {
+std::expected<std::vector<Token>, LexError> Lexer::tokenize() {
   std::vector<Token> tokens;
-  while (!has_error()) {
+  for (;;) {
     Token token = next_token();
-    if (has_error()) {
-      return {};
+    if (error_) {
+      return std::unexpected(*error_);
     }
     if (token.kind == TokenKind::Eof) {
-      break;
+      return tokens;
     }
     tokens.push_back(std::move(token));
   }
-  return tokens;
 }
 
 bool Lexer::is_at_end() const { return current_ >= source_.size(); }
@@ -166,11 +124,11 @@ void Lexer::set_error(std::string message) {
 }
 
 Token Lexer::make_token(TokenKind kind) {
-  Token token;
-  token.kind = kind;
-  token.lexeme = std::string(source_.substr(start_, current_ - start_));
-  token.location = SourceLocation{start_line_, start_column_};
-  return token;
+  return Token{
+      .kind = kind,
+      .lexeme = std::string(source_.substr(start_, current_ - start_)),
+      .location = SourceLocation{start_line_, start_column_},
+  };
 }
 
 void Lexer::skip_line_comment() {
@@ -181,10 +139,9 @@ void Lexer::skip_line_comment() {
 
 void Lexer::skip_whitespace_and_comments() {
   while (!is_at_end()) {
-    char c = peek();
-    if (is_whitespace(c)) {
+    if (is_whitespace(peek())) {
       advance();
-    } else if (c == '/' && peek(1) == '/') {
+    } else if (peek() == '/' && peek(1) == '/') {
       skip_line_comment();
     } else {
       break;
@@ -252,7 +209,7 @@ bool Lexer::lex_digits(int radix, bool required, std::string_view radix_name,
 }
 
 bool Lexer::lex_exponent() {
-  advance(); // 'e' or 'E'
+  advance();
   if (peek() == '+' || peek() == '-') {
     advance();
   }
@@ -271,25 +228,27 @@ bool Lexer::lex_suffix(bool &is_float) {
   }
 
   std::string_view rest = source_.substr(current_);
-  for (std::string_view suffix : kLiteralSuffixes) {
-    if (!rest.starts_with(suffix)) {
+  for (Suffix suffix : kSuffixes) {
+    if (!rest.starts_with(suffix.text)) {
       continue;
     }
-    char after = rest.size() > suffix.size() ? rest[suffix.size()] : '\0';
+    char after =
+        rest.size() > suffix.text.size() ? rest[suffix.text.size()] : '\0';
     if (is_ident_continue(after)) {
       continue;
     }
 
-    if (is_float && !is_float_suffix(suffix)) {
+    if (is_float && !suffix.floating) {
       start_line_ = line_;
       start_column_ = column_;
-      set_error(std::format("integer suffix '{}' on float literal", suffix));
+      set_error(
+          std::format("integer suffix '{}' on float literal", suffix.text));
       return false;
     }
-    if (!is_float && is_float_suffix(suffix)) {
+    if (!is_float && suffix.floating) {
       is_float = true;
     }
-    for (std::size_t i = 0; i < suffix.size(); ++i) {
+    for (std::size_t i = 0; i < suffix.text.size(); ++i) {
       advance();
     }
     return true;
@@ -311,31 +270,13 @@ Token Lexer::lex_number() {
 
   if (source_[start_] == '0') {
     char prefix = peek();
-    if (prefix == 'x') {
+    if (prefix == 'x' || prefix == 'o' || prefix == 'b') {
+      int radix = prefix == 'x' ? 16 : prefix == 'o' ? 8 : 2;
+      const char *name = prefix == 'x'   ? "hex"
+                         : prefix == 'o' ? "octal"
+                                         : "binary";
       advance();
-      if (!lex_digits(16, true, "hex")) {
-        return {};
-      }
-      if (!lex_suffix(is_float)) {
-        return {};
-      }
-      return make_token(is_float ? TokenKind::FloatLiteral
-                                 : TokenKind::IntLiteral);
-    }
-    if (prefix == 'o') {
-      advance();
-      if (!lex_digits(8, true, "octal")) {
-        return {};
-      }
-      if (!lex_suffix(is_float)) {
-        return {};
-      }
-      return make_token(is_float ? TokenKind::FloatLiteral
-                                 : TokenKind::IntLiteral);
-    }
-    if (prefix == 'b') {
-      advance();
-      if (!lex_digits(2, true, "binary")) {
+      if (!lex_digits(radix, true, name)) {
         return {};
       }
       if (!lex_suffix(is_float)) {
@@ -346,7 +287,6 @@ Token Lexer::lex_number() {
     }
   }
 
-  // The first decimal digit was already consumed by next_token().
   if (!lex_digits(10, false, "decimal", true)) {
     return {};
   }
@@ -354,9 +294,7 @@ Token Lexer::lex_number() {
   if (peek() == '.') {
     char next = peek(1);
     bool consume_dot = false;
-    if (digit_value(next, 10) >= 0) {
-      consume_dot = true;
-    } else if (next == 'e' || next == 'E') {
+    if (digit_value(next, 10) >= 0 || next == 'e' || next == 'E') {
       consume_dot = true;
     } else if (!is_ident_start(next)) {
       consume_dot = true;
@@ -369,7 +307,6 @@ Token Lexer::lex_number() {
         }
       }
     }
-
     if (consume_dot) {
       advance();
       is_float = true;
@@ -442,9 +379,6 @@ Token Lexer::lex_string() {
 
 Token Lexer::next_token() {
   skip_whitespace_and_comments();
-  if (has_error()) {
-    return {};
-  }
 
   start_ = current_;
   start_line_ = line_;
@@ -493,46 +427,25 @@ Token Lexer::next_token() {
   case '`':
     return make_token(TokenKind::OpBacktick);
   case '-':
-    if (match('>')) {
-      return make_token(TokenKind::OpArrow);
-    }
-    return make_token(TokenKind::OpSub);
+    return make_token(match('>') ? TokenKind::OpArrow : TokenKind::OpSub);
   case '&':
-    if (match('&')) {
-      return make_token(TokenKind::OpAnd);
-    }
-    return make_token(TokenKind::OpAmp);
+    return make_token(match('&') ? TokenKind::OpAnd : TokenKind::OpAmp);
   case '|':
-    if (match('|')) {
-      return make_token(TokenKind::OpOr);
-    }
-    return make_token(TokenKind::OpPipe);
+    return make_token(match('|') ? TokenKind::OpOr : TokenKind::OpPipe);
   case '=':
-    if (match('=')) {
-      return make_token(TokenKind::OpEq);
-    }
-    return make_token(TokenKind::OpAssign);
+    return make_token(match('=') ? TokenKind::OpEq : TokenKind::OpAssign);
   case '!':
-    if (match('=')) {
-      return make_token(TokenKind::OpNeq);
-    }
-    return make_token(TokenKind::OpNot);
+    return make_token(match('=') ? TokenKind::OpNeq : TokenKind::OpNot);
   case '<':
     if (match('<')) {
       return make_token(TokenKind::OpLShift);
     }
-    if (match('=')) {
-      return make_token(TokenKind::OpLeq);
-    }
-    return make_token(TokenKind::OpLt);
+    return make_token(match('=') ? TokenKind::OpLeq : TokenKind::OpLt);
   case '>':
     if (match('>')) {
       return make_token(TokenKind::OpRShift);
     }
-    if (match('=')) {
-      return make_token(TokenKind::OpGeq);
-    }
-    return make_token(TokenKind::OpGt);
+    return make_token(match('=') ? TokenKind::OpGeq : TokenKind::OpGt);
   case '"':
     return lex_string();
   default:
@@ -542,7 +455,7 @@ Token Lexer::next_token() {
     if (c >= '0' && c <= '9') {
       return lex_number();
     }
-    if (std::isprint(static_cast<unsigned char>(c)) != 0) {
+    if (is_ascii_print(c)) {
       set_error(std::format("unrecognized character '{}'", c));
     } else {
       set_error(std::format("unrecognized character U+{:02X}",
@@ -553,68 +466,19 @@ Token Lexer::next_token() {
 }
 
 void print_token_table(const std::vector<Token> &tokens) {
-  std::size_t idx_w = std::max<std::size_t>(3, digits_for(tokens.size()));
-  std::size_t lex_w = std::string("Lexeme").size();
-  std::size_t type_w = std::string("Token").size();
-  std::size_t line_w = std::string("Line").size();
-  std::size_t col_w = std::string("Col").size();
-
-  std::vector<std::string> rendered;
-  rendered.reserve(tokens.size());
-
-  std::uint32_t max_line = 0;
-  std::uint32_t max_col = 0;
-  for (const Token &token : tokens) {
-    std::string lexeme = render_lexeme(token.lexeme);
-    lex_w = std::max(lex_w, lexeme.size());
-    type_w = std::max(type_w, to_string(token.kind).size());
-    max_line = std::max(max_line, token.location.line);
-    max_col = std::max(max_col, token.location.column);
-    rendered.push_back(std::move(lexeme));
+  std::size_t lex_w = std::string_view{"Lexeme"}.size();
+  std::size_t tok_w = std::string_view{"Token"}.size();
+  for (const auto &token : tokens) {
+    lex_w = std::max(lex_w, token.lexeme.size());
+    tok_w = std::max(tok_w, to_string(token.kind).size());
   }
-  line_w = std::max(line_w, std::to_string(max_line).size());
-  col_w = std::max(col_w, std::to_string(max_col).size());
 
-  auto print_sep = [&]() {
-    auto dash = [&](std::size_t n) {
-      for (std::size_t i = 0; i < n; ++i) {
-        std::cout << '-';
-      }
-    };
-    std::cout << '+';
-    dash(idx_w + 2);
-    std::cout << '+';
-    dash(lex_w + 2);
-    std::cout << '+';
-    dash(type_w + 2);
-    std::cout << '+';
-    dash(line_w + 2);
-    std::cout << '+';
-    dash(col_w + 2);
-    std::cout << "+\n";
-  };
-
-  auto setw_i = [](std::size_t w) { return std::setw(static_cast<int>(w)); };
-
-  print_sep();
-  std::cout << "| " << setw_i(idx_w) << std::right << "Idx" << " | "
-            << setw_i(lex_w) << std::left << "Lexeme" << " | " << setw_i(type_w)
-            << std::left << "Token"
-            << " | " << setw_i(line_w) << std::right << "Line" << " | "
-            << setw_i(col_w) << std::right << "Col" << " |\n";
-  print_sep();
-
-  for (std::size_t i = 0; i < tokens.size(); ++i) {
-    const Token &token = tokens[i];
-    std::cout << "| " << setw_i(idx_w) << std::right << (i + 1) << " | "
-              << setw_i(lex_w) << std::left << rendered[i] << " | "
-              << setw_i(type_w) << std::left << to_string(token.kind) << " | "
-              << setw_i(line_w) << std::right << token.location.line << " | "
-              << setw_i(col_w) << std::right << token.location.column << " |\n";
+  std::println("{:<{}}  {:<{}}  {}", "Lexeme", lex_w, "Token", tok_w, "Loc");
+  for (const auto &token : tokens) {
+    std::println("{:<{}}  {:<{}}  {}:{}", token.lexeme, lex_w,
+                 to_string(token.kind), tok_w, token.location.line,
+                 token.location.column);
   }
-  print_sep();
-  std::cout << tokens.size() << " token" << (tokens.size() == 1 ? "" : "s")
-            << "\n";
 }
 
 } // namespace xiaoyu

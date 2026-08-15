@@ -31,26 +31,32 @@ target_compile_options(
 include(GoogleTest)
 gtest_discover_tests(xiaoyu_tests)
 
-file(GLOB XY_OK
+file(GLOB VALID_FILES
   ${CMAKE_SOURCE_DIR}/tests/testcases/valid/*.xy
 )
 
-foreach(sample ${XY_OK})
+foreach(sample ${VALID_FILES})
   get_filename_component(sample_name "${sample}" NAME_WE)
-  add_test(NAME xy.ok.${sample_name} COMMAND $<TARGET_FILE:xiaoyu> ${sample})
-  set_tests_properties(xy.ok.${sample_name} PROPERTIES
+  add_test(
+    NAME lexer_valid_${sample_name}
+    COMMAND $<TARGET_FILE:xiaoyu> ${sample}
+  )
+  set_tests_properties(lexer_valid_${sample_name} PROPERTIES
     FAIL_REGULAR_EXPRESSION ": error:"
   )
 endforeach()
 
-file(GLOB XY_ERR
+file(GLOB INVALID_FILES
   ${CMAKE_SOURCE_DIR}/tests/testcases/invalid/*.xy
 )
 
-foreach(sample ${XY_ERR})
+foreach(sample ${INVALID_FILES})
   get_filename_component(sample_name "${sample}" NAME_WE)
-  add_test(NAME xy.err.${sample_name} COMMAND $<TARGET_FILE:xiaoyu> ${sample})
-  set_tests_properties(xy.err.${sample_name} PROPERTIES
+  add_test(
+    NAME lexer_invalid_${sample_name}
+    COMMAND $<TARGET_FILE:xiaoyu> ${sample}
+  )
+  set_tests_properties(lexer_invalid_${sample_name} PROPERTIES
     PASS_REGULAR_EXPRESSION ": error:"
   )
 endforeach()

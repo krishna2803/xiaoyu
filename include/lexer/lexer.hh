@@ -3,6 +3,7 @@
 #include "lexer/token.hh"
 
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -22,10 +23,7 @@ class Lexer {
 public:
   Lexer(std::string_view source, std::string_view filename);
 
-  std::vector<Token> tokenize();
-
-  bool has_error() const { return error_.has_value(); }
-  const LexError &error() const { return *error_; }
+  std::expected<std::vector<Token>, LexError> tokenize();
 
 private:
   Token next_token();

@@ -1,4 +1,5 @@
 #include "lexer/lexer.hh"
+#include "lexer/token.hh"
 
 #include <gtest/gtest.h>
 
@@ -6,9 +7,21 @@
 #include <string_view>
 #include <vector>
 
+using xiaoyu::keyword_kind;
+using xiaoyu::kKeywords;
 using xiaoyu::Lexer;
+using xiaoyu::to_string;
 using xiaoyu::Token;
 using xiaoyu::TokenKind;
+
+static_assert(keyword_kind("fun") == TokenKind::KwFun);
+static_assert(keyword_kind("let") == TokenKind::KwLet);
+static_assert(!keyword_kind("letter"));
+static_assert(!keyword_kind("funny"));
+static_assert(!keyword_kind("i128"));
+static_assert(to_string(TokenKind::OpArrow) == "op arrow");
+static_assert(to_string(TokenKind::KwByte) == "byte");
+static_assert(kKeywords.size() == 33);
 
 namespace {
 
@@ -19,37 +32,44 @@ struct Expect {
 
 void check_tokens(std::string_view source,
                   const std::vector<Expect> &expected) {
-  Lexer lexer(source, "test.xy");
-  std::vector<Token> tokens = lexer.tokenize();
-  ASSERT_FALSE(lexer.has_error()) << lexer.error().format();
-  ASSERT_EQ(tokens.size(), expected.size());
+  auto result = Lexer(source, "test.xy").tokenize();
+  ASSERT_TRUE(result) << (result ? "" : result.error().format());
+  ASSERT_EQ(result->size(), expected.size());
   for (std::size_t i = 0; i < expected.size(); ++i) {
-    EXPECT_EQ(tokens[i].kind, expected[i].kind) << "index " << i;
-    EXPECT_EQ(tokens[i].lexeme, expected[i].lexeme) << "index " << i;
+    EXPECT_EQ((*result)[i].kind, expected[i].kind) << "index " << i;
+    EXPECT_EQ((*result)[i].lexeme, expected[i].lexeme) << "index " << i;
   }
 }
 
 void check_error(std::string_view source, std::string_view contains,
                  std::uint32_t line = 0, std::uint32_t column = 0) {
-  Lexer lexer(source, "test.xy");
-  lexer.tokenize();
-  ASSERT_TRUE(lexer.has_error()) << "expected a lex error";
-  EXPECT_NE(lexer.error().format().find(std::string(contains)),
+  auto result = Lexer(source, "test.xy").tokenize();
+  ASSERT_FALSE(result) << "expected a lex error";
+  EXPECT_NE(result.error().format().find(std::string(contains)),
             std::string::npos)
-      << lexer.error().format();
+      << result.error().format();
   if (line != 0) {
-    EXPECT_EQ(lexer.error().location.line, line);
+    EXPECT_EQ(result.error().location.line, line);
   }
   if (column != 0) {
-    EXPECT_EQ(lexer.error().location.column, column);
+    EXPECT_EQ(result.error().location.column, column);
   }
 }
 
 } // namespace
 
+TEST(Token, KeywordSpellingsMatchNames) {
+  for (auto [spelling, kind] : kKeywords) {
+    EXPECT_EQ(to_string(kind), spelling);
+    EXPECT_EQ(keyword_kind(spelling), kind);
+  }
+}
+
 TEST(Lexer, EmptyInput) {
   check_tokens("", {});
   check_tokens("   \n\t  ", {});
+  check_tokens("// only a comment", {});
+  check_tokens("// no newline at eof", {});
 }
 
 TEST(Lexer, HelloWorld) {
@@ -77,32 +97,52 @@ fun main {
 }
 
 TEST(Lexer, AllKeywords) {
-  check_tokens(
-      "i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 bool isize usize byte "
-      "let mut ref opt fun return if else nil match break continue "
-      "loop until enum import true false struct",
-      {
-          {TokenKind::KwI8, "i8"},         {TokenKind::KwI16, "i16"},
-          {TokenKind::KwI32, "i32"},       {TokenKind::KwI64, "i64"},
-          {TokenKind::KwU8, "u8"},         {TokenKind::KwU16, "u16"},
-          {TokenKind::KwU32, "u32"},       {TokenKind::KwU64, "u64"},
-          {TokenKind::KwF32, "f32"},       {TokenKind::KwF64, "f64"},
-          {TokenKind::KwBool, "bool"},     {TokenKind::KwIsize, "isize"},
-          {TokenKind::KwUsize, "usize"},   {TokenKind::KwByte, "byte"},
-          {TokenKind::KwLet, "let"},       {TokenKind::KwMut, "mut"},
-          {TokenKind::KwRef, "ref"},       {TokenKind::KwOpt, "opt"},
-          {TokenKind::KwFun, "fun"},       {TokenKind::KwReturn, "return"},
-          {TokenKind::KwIf, "if"},         {TokenKind::KwElse, "else"},
-          {TokenKind::KwNil, "nil"},       {TokenKind::KwMatch, "match"},
-          {TokenKind::KwBreak, "break"},   {TokenKind::KwContinue, "continue"},
-          {TokenKind::KwLoop, "loop"},     {TokenKind::KwUntil, "until"},
-          {TokenKind::KwEnum, "enum"},     {TokenKind::KwImport, "import"},
-          {TokenKind::KwTrue, "true"},     {TokenKind::KwFalse, "false"},
-          {TokenKind::KwStruct, "struct"},
-      });
+  std::string source;
+  std::vector<Expect> expected;
+  expected.reserve(kKeywords.size());
+  for (auto [spelling, kind] : kKeywords) {
+    if (!source.empty()) {
+      source += ' ';
+    }
+    source += spelling;
+    expected.push_back({kind, spelling});
+  }
+  check_tokens(source, expected);
 }
 
-TEST(Lexer, AllOperators) {
+TEST(Lexer, KeywordPrefixesStayIdentifiers) {
+  check_tokens("letter funny iffy returner bytes i128 u128",
+               {
+                   {TokenKind::Identifier, "letter"},
+                   {TokenKind::Identifier, "funny"},
+                   {TokenKind::Identifier, "iffy"},
+                   {TokenKind::Identifier, "returner"},
+                   {TokenKind::Identifier, "bytes"},
+                   {TokenKind::Identifier, "i128"},
+                   {TokenKind::Identifier, "u128"},
+               });
+}
+
+TEST(Lexer, MaximalMunch) {
+  check_tokens("=== !== <<< >>> &&& ||| ->>", {
+                                                  {TokenKind::OpEq, "=="},
+                                                  {TokenKind::OpAssign, "="},
+                                                  {TokenKind::OpNeq, "!="},
+                                                  {TokenKind::OpAssign, "="},
+                                                  {TokenKind::OpLShift, "<<"},
+                                                  {TokenKind::OpLt, "<"},
+                                                  {TokenKind::OpRShift, ">>"},
+                                                  {TokenKind::OpGt, ">"},
+                                                  {TokenKind::OpAnd, "&&"},
+                                                  {TokenKind::OpAmp, "&"},
+                                                  {TokenKind::OpOr, "||"},
+                                                  {TokenKind::OpPipe, "|"},
+                                                  {TokenKind::OpArrow, "->"},
+                                                  {TokenKind::OpGt, ">"},
+                                              });
+}
+
+TEST(Lexer, PunctuationAndBacktick) {
   check_tokens("-> . ? = + - * / % && || ! == != > < >= <= & | ^ ~ << >> , ; : "
                "( ) { } [ ] `",
                {
@@ -126,17 +166,9 @@ TEST(Lexer, AllOperators) {
                });
 }
 
-TEST(Lexer, Identifiers) {
-  check_tokens("foo _bar Baz123 io", {
-                                         {TokenKind::Identifier, "foo"},
-                                         {TokenKind::Identifier, "_bar"},
-                                         {TokenKind::Identifier, "Baz123"},
-                                         {TokenKind::Identifier, "io"},
-                                     });
-}
-
 TEST(Lexer, IntegerLiterals) {
-  check_tokens("69 1'000'000 0x2A 0o52 0b101 0 08 42i32 7u8 1isize",
+  check_tokens("69 1'000'000 0x2A 0o52 0b101 0 08 42i32 7u8 1isize 0xFF'AAu64 "
+               "0b1010'0001 0o77i8",
                {
                    {TokenKind::IntLiteral, "69"},
                    {TokenKind::IntLiteral, "1'000'000"},
@@ -148,11 +180,14 @@ TEST(Lexer, IntegerLiterals) {
                    {TokenKind::IntLiteral, "42i32"},
                    {TokenKind::IntLiteral, "7u8"},
                    {TokenKind::IntLiteral, "1isize"},
+                   {TokenKind::IntLiteral, "0xFF'AAu64"},
+                   {TokenKind::IntLiteral, "0b1010'0001"},
+                   {TokenKind::IntLiteral, "0o77i8"},
                });
 }
 
 TEST(Lexer, FloatLiterals) {
-  check_tokens("1.0 1. 1e4 1.5e-4 1e+4 1e-4 1f32 2.5f64 0.5",
+  check_tokens("1.0 1. 1e4 1.5e-4 1e+4 1e-4 1f32 2.5f64 0.5 1.e4 1.f32",
                {
                    {TokenKind::FloatLiteral, "1.0"},
                    {TokenKind::FloatLiteral, "1."},
@@ -163,56 +198,67 @@ TEST(Lexer, FloatLiterals) {
                    {TokenKind::FloatLiteral, "1f32"},
                    {TokenKind::FloatLiteral, "2.5f64"},
                    {TokenKind::FloatLiteral, "0.5"},
+                   {TokenKind::FloatLiteral, "1.e4"},
+                   {TokenKind::FloatLiteral, "1.f32"},
                });
 }
 
 TEST(Lexer, TrailingDotVsFieldAccess) {
-  check_tokens("1.foo 1.f32 1.;", {
-                                      {TokenKind::IntLiteral, "1"},
-                                      {TokenKind::OpPeriod, "."},
-                                      {TokenKind::Identifier, "foo"},
-                                      {TokenKind::FloatLiteral, "1.f32"},
-                                      {TokenKind::FloatLiteral, "1."},
-                                      {TokenKind::OpSemicolon, ";"},
-                                  });
+  check_tokens("1.foo .5 1.;", {
+                                   {TokenKind::IntLiteral, "1"},
+                                   {TokenKind::OpPeriod, "."},
+                                   {TokenKind::Identifier, "foo"},
+                                   {TokenKind::OpPeriod, "."},
+                                   {TokenKind::IntLiteral, "5"},
+                                   {TokenKind::FloatLiteral, "1."},
+                                   {TokenKind::OpSemicolon, ";"},
+                               });
 }
 
-TEST(Lexer, CommentsAreSkipped) {
-  check_tokens("let x // rest\n= 1", {
-                                         {TokenKind::KwLet, "let"},
-                                         {TokenKind::Identifier, "x"},
-                                         {TokenKind::OpAssign, "="},
-                                         {TokenKind::IntLiteral, "1"},
-                                     });
-}
-
-TEST(Lexer, SlashStarIsTwoOperators) {
-  check_tokens("/*", {
-                         {TokenKind::OpDiv, "/"},
-                         {TokenKind::OpMul, "*"},
-                     });
-}
-
-TEST(Lexer, StringEscapes) {
-  check_tokens(R"("hello\n\t\\\"\0")",
+TEST(Lexer, LineCommentAndSlashStar) {
+  check_tokens("let x // rest\n= 1 /* keep",
                {
-                   {TokenKind::StringLiteral, "\"hello\\n\\t\\\\\\\"\\0\""},
+                   {TokenKind::KwLet, "let"},
+                   {TokenKind::Identifier, "x"},
+                   {TokenKind::OpAssign, "="},
+                   {TokenKind::IntLiteral, "1"},
+                   {TokenKind::OpDiv, "/"},
+                   {TokenKind::OpMul, "*"},
+                   {TokenKind::Identifier, "keep"},
                });
 }
 
+TEST(Lexer, Strings) {
+  check_tokens(R"("" "hello\n\t\\\"\0" "a""b")",
+               {
+                   {TokenKind::StringLiteral, "\"\""},
+                   {TokenKind::StringLiteral, "\"hello\\n\\t\\\\\\\"\\0\""},
+                   {TokenKind::StringLiteral, "\"a\""},
+                   {TokenKind::StringLiteral, "\"b\""},
+               });
+}
+
+TEST(Lexer, CrlfIsOneNewline) {
+  auto result = Lexer("let\r\nx", "test.xy").tokenize();
+  ASSERT_TRUE(result);
+  ASSERT_EQ(result->size(), 2u);
+  EXPECT_EQ((*result)[0].location.line, 1u);
+  EXPECT_EQ((*result)[1].location.line, 2u);
+  EXPECT_EQ((*result)[1].location.column, 1u);
+}
+
 TEST(Lexer, Locations) {
-  Lexer lexer("let x\n= 1", "test.xy");
-  std::vector<Token> tokens = lexer.tokenize();
-  ASSERT_FALSE(lexer.has_error());
-  ASSERT_EQ(tokens.size(), 4u);
-  EXPECT_EQ(tokens[0].location.line, 1u);
-  EXPECT_EQ(tokens[0].location.column, 1u);
-  EXPECT_EQ(tokens[1].location.line, 1u);
-  EXPECT_EQ(tokens[1].location.column, 5u);
-  EXPECT_EQ(tokens[2].location.line, 2u);
-  EXPECT_EQ(tokens[2].location.column, 1u);
-  EXPECT_EQ(tokens[3].location.line, 2u);
-  EXPECT_EQ(tokens[3].location.column, 3u);
+  auto result = Lexer("let x\n= 1", "test.xy").tokenize();
+  ASSERT_TRUE(result);
+  ASSERT_EQ(result->size(), 4u);
+  EXPECT_EQ((*result)[0].location.line, 1u);
+  EXPECT_EQ((*result)[0].location.column, 1u);
+  EXPECT_EQ((*result)[1].location.line, 1u);
+  EXPECT_EQ((*result)[1].location.column, 5u);
+  EXPECT_EQ((*result)[2].location.line, 2u);
+  EXPECT_EQ((*result)[2].location.column, 1u);
+  EXPECT_EQ((*result)[3].location.line, 2u);
+  EXPECT_EQ((*result)[3].location.column, 3u);
 }
 
 TEST(Lexer, CompoundAssignIsTwoTokens) {
@@ -224,8 +270,32 @@ TEST(Lexer, CompoundAssignIsTwoTokens) {
                          });
 }
 
+TEST(Lexer, XiaoyuSnippet) {
+  check_tokens("struct node { val: i32; left: opt ref node; }",
+               {
+                   {TokenKind::KwStruct, "struct"},
+                   {TokenKind::Identifier, "node"},
+                   {TokenKind::OpLCurl, "{"},
+                   {TokenKind::Identifier, "val"},
+                   {TokenKind::OpColon, ":"},
+                   {TokenKind::KwI32, "i32"},
+                   {TokenKind::OpSemicolon, ";"},
+                   {TokenKind::Identifier, "left"},
+                   {TokenKind::OpColon, ":"},
+                   {TokenKind::KwOpt, "opt"},
+                   {TokenKind::KwRef, "ref"},
+                   {TokenKind::Identifier, "node"},
+                   {TokenKind::OpSemicolon, ";"},
+                   {TokenKind::OpRCurl, "}"},
+               });
+}
+
 TEST(Lexer, ErrorUnrecognizedCharacter) {
   check_error("let x = @", "unrecognized character '@'", 1, 9);
+}
+
+TEST(Lexer, ErrorDollarSign) {
+  check_error("let x = $1", "unrecognized character '$'");
 }
 
 TEST(Lexer, ErrorUnterminatedString) {
@@ -246,8 +316,16 @@ TEST(Lexer, ErrorInvalidBinaryDigit) {
   check_error("0b2", "invalid binary digit");
 }
 
+TEST(Lexer, ErrorInvalidOctalDigit) {
+  check_error("0o8", "invalid octal digit");
+}
+
 TEST(Lexer, ErrorTrailingSeparator) {
   check_error("1'", "trailing digit separator");
+}
+
+TEST(Lexer, ErrorConsecutiveSeparators) {
+  check_error("1''0", "invalid digit separator");
 }
 
 TEST(Lexer, ErrorInvalidSuffix) {
@@ -260,4 +338,8 @@ TEST(Lexer, ErrorIntegerSuffixOnFloat) {
 
 TEST(Lexer, ErrorMissingExponentDigit) {
   check_error("1e", "expected exponent digit");
+}
+
+TEST(Lexer, ErrorMissingSignedExponentDigit) {
+  check_error("1e+", "expected exponent digit");
 }
