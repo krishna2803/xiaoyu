@@ -1,18 +1,41 @@
-file(GLOB_RECURSE XIAOYU_SOURCES CONFIGURE_DEPENDS
-  ${CMAKE_CURRENT_SOURCE_DIR}/*.cc
-  ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/*.cxx
+file(GLOB_RECURSE XIAOYU_LIB_SOURCES CONFIGURE_DEPENDS
+  ${CMAKE_CURRENT_SOURCE_DIR}/lexer/*.cc
+)
+
+add_library(
+  xiaoyu_core
+  ${XIAOYU_LIB_SOURCES}
+)
+
+target_link_libraries(
+  xiaoyu_core
+  PUBLIC
+    xiaoyu_headers
+)
+
+target_compile_features(
+  xiaoyu_core
+  PUBLIC
+    cxx_std_23
+)
+
+target_compile_options(
+  xiaoyu_core
+  PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
 )
 
 add_executable(
   xiaoyu
-  ${XIAOYU_SOURCES}
+  main.cc
 )
 
 target_link_libraries(
   xiaoyu
   PRIVATE
-    xiaoyu_headers
+    xiaoyu_core
 )
 
 target_compile_features(
