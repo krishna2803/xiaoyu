@@ -16,6 +16,8 @@ Xiaoyu is a toy compiler written in C++23 for the Xiaoyu programming language.
 Requires CMake 3.22+, a C++23 compiler (Clang or GCC), and Ninja or Make.
 
 ```sh
+git clone https://github.com/krishna2803/xiaoyu --recurse-submodules
+cd xiaoyu
 ./run.sh
 ```
 
