@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <iostream>
 #include <print>
 #include <string>
 #include <string_view>
@@ -67,18 +68,21 @@ std::string LexError::format() const {
 Lexer::Lexer(std::string_view source, std::string_view filename)
     : source_(source), filename_(filename) {}
 
-std::expected<std::vector<Token>, LexError> Lexer::tokenize() {
-  std::vector<Token> tokens;
+LexResult Lexer::tokenize() {
+  LexResult result;
   for (;;) {
+    std::size_t error_count = errors_.size();
     Token token = next_token();
-    if (error_) {
-      return std::unexpected(*error_);
+    if (errors_.size() > error_count) {
+      continue;
     }
     if (token.kind == TokenKind::Eof) {
-      return tokens;
+      break;
     }
-    tokens.push_back(std::move(token));
+    result.tokens.push_back(std::move(token));
   }
+  result.errors = std::move(errors_);
+  return result;
 }
 
 bool Lexer::is_at_end() const { return current_ >= source_.size(); }
@@ -116,11 +120,11 @@ bool Lexer::match(char expected) {
 }
 
 void Lexer::set_error(std::string message) {
-  error_ = LexError{
+  errors_.push_back(LexError{
       .filename = filename_,
       .location = SourceLocation{start_line_, start_column_},
       .message = std::move(message),
-  };
+  });
 }
 
 Token Lexer::make_token(TokenKind kind) {
@@ -133,6 +137,12 @@ Token Lexer::make_token(TokenKind kind) {
 
 void Lexer::skip_line_comment() {
   while (!is_at_end() && peek() != '\n' && peek() != '\r') {
+    advance();
+  }
+}
+
+void Lexer::skip_number_junk() {
+  while (!is_at_end() && (is_ident_continue(peek()) || peek() == '\'')) {
     advance();
   }
 }
@@ -277,9 +287,11 @@ Token Lexer::lex_number() {
                                          : "binary";
       advance();
       if (!lex_digits(radix, true, name)) {
+        skip_number_junk();
         return {};
       }
       if (!lex_suffix(is_float)) {
+        skip_number_junk();
         return {};
       }
       return make_token(is_float ? TokenKind::FloatLiteral
@@ -288,6 +300,7 @@ Token Lexer::lex_number() {
   }
 
   if (!lex_digits(10, false, "decimal", true)) {
+    skip_number_junk();
     return {};
   }
 
@@ -312,6 +325,7 @@ Token Lexer::lex_number() {
       is_float = true;
       if (digit_value(peek(), 10) >= 0 || peek() == '\'') {
         if (!lex_digits(10, peek() == '\'', "decimal")) {
+          skip_number_junk();
           return {};
         }
       }
@@ -321,11 +335,13 @@ Token Lexer::lex_number() {
   if (peek() == 'e' || peek() == 'E') {
     is_float = true;
     if (!lex_exponent()) {
+      skip_number_junk();
       return {};
     }
   }
 
   if (!lex_suffix(is_float)) {
+    skip_number_junk();
     return {};
   }
 
@@ -364,10 +380,11 @@ Token Lexer::lex_string() {
         start_column_ = column_ > 1 ? column_ - 1 : column_;
         if (esc == '\n' || esc == '\r' || esc == '\0') {
           set_error("unterminated escape sequence");
-        } else {
-          set_error(std::format("unknown escape sequence '\\{}'", esc));
+          return {};
         }
-        return {};
+        set_error(std::format("unknown escape sequence '\\{}'", esc));
+        advance();
+        continue;
       }
       continue;
     }
@@ -478,6 +495,12 @@ void print_token_table(const std::vector<Token> &tokens) {
     std::println("{:<{}}  {:<{}}  {}:{}", token.lexeme, lex_w,
                  to_string(token.kind), tok_w, token.location.line,
                  token.location.column);
+  }
+}
+
+void print_lex_errors(const std::vector<LexError> &errors) {
+  for (const auto &error : errors) {
+    std::cerr << error.format() << "\n";
   }
 }
 

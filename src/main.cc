@@ -21,12 +21,12 @@ int main(int argc, char **argv) {
   const std::string source{std::istreambuf_iterator<char>(in),
                            std::istreambuf_iterator<char>()};
   xiaoyu::Lexer lexer(source, path);
-  auto result = lexer.tokenize();
-  if (!result) {
-    std::cerr << result.error().format() << "\n";
+  xiaoyu::LexResult result = lexer.tokenize();
+  if (!result.errors.empty()) {
+    xiaoyu::print_lex_errors(result.errors);
     return 1;
   }
 
-  xiaoyu::print_token_table(*result);
+  xiaoyu::print_token_table(result.tokens);
   return 0;
 }
