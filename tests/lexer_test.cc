@@ -33,26 +33,32 @@ struct Expect {
 void check_tokens(std::string_view source,
                   const std::vector<Expect> &expected) {
   auto result = Lexer(source, "test.xy").tokenize();
-  ASSERT_TRUE(result) << (result ? "" : result.error().format());
-  ASSERT_EQ(result->size(), expected.size());
+  ASSERT_TRUE(result.errors.empty())
+      << (result.errors.empty() ? "" : result.errors.front().format());
+  ASSERT_EQ(result.tokens.size(), expected.size());
   for (std::size_t i = 0; i < expected.size(); ++i) {
-    EXPECT_EQ((*result)[i].kind, expected[i].kind) << "index " << i;
-    EXPECT_EQ((*result)[i].lexeme, expected[i].lexeme) << "index " << i;
+    EXPECT_EQ(result.tokens[i].kind, expected[i].kind) << "index " << i;
+    EXPECT_EQ(result.tokens[i].lexeme, expected[i].lexeme) << "index " << i;
   }
 }
 
 void check_error(std::string_view source, std::string_view contains,
                  std::uint32_t line = 0, std::uint32_t column = 0) {
   auto result = Lexer(source, "test.xy").tokenize();
-  ASSERT_FALSE(result) << "expected a lex error";
-  EXPECT_NE(result.error().format().find(std::string(contains)),
-            std::string::npos)
-      << result.error().format();
+  ASSERT_FALSE(result.errors.empty()) << "expected a lex error";
+  const xiaoyu::LexError *match = nullptr;
+  for (const auto &error : result.errors) {
+    if (error.format().find(std::string(contains)) != std::string::npos) {
+      match = &error;
+      break;
+    }
+  }
+  ASSERT_NE(match, nullptr) << result.errors.front().format();
   if (line != 0) {
-    EXPECT_EQ(result.error().location.line, line);
+    EXPECT_EQ(match->location.line, line);
   }
   if (column != 0) {
-    EXPECT_EQ(result.error().location.column, column);
+    EXPECT_EQ(match->location.column, column);
   }
 }
 
@@ -240,25 +246,25 @@ TEST(Lexer, Strings) {
 
 TEST(Lexer, CrlfIsOneNewline) {
   auto result = Lexer("let\r\nx", "test.xy").tokenize();
-  ASSERT_TRUE(result);
-  ASSERT_EQ(result->size(), 2u);
-  EXPECT_EQ((*result)[0].location.line, 1u);
-  EXPECT_EQ((*result)[1].location.line, 2u);
-  EXPECT_EQ((*result)[1].location.column, 1u);
+  ASSERT_TRUE(result.errors.empty());
+  ASSERT_EQ(result.tokens.size(), 2u);
+  EXPECT_EQ(result.tokens[0].location.line, 1u);
+  EXPECT_EQ(result.tokens[1].location.line, 2u);
+  EXPECT_EQ(result.tokens[1].location.column, 1u);
 }
 
 TEST(Lexer, Locations) {
   auto result = Lexer("let x\n= 1", "test.xy").tokenize();
-  ASSERT_TRUE(result);
-  ASSERT_EQ(result->size(), 4u);
-  EXPECT_EQ((*result)[0].location.line, 1u);
-  EXPECT_EQ((*result)[0].location.column, 1u);
-  EXPECT_EQ((*result)[1].location.line, 1u);
-  EXPECT_EQ((*result)[1].location.column, 5u);
-  EXPECT_EQ((*result)[2].location.line, 2u);
-  EXPECT_EQ((*result)[2].location.column, 1u);
-  EXPECT_EQ((*result)[3].location.line, 2u);
-  EXPECT_EQ((*result)[3].location.column, 3u);
+  ASSERT_TRUE(result.errors.empty());
+  ASSERT_EQ(result.tokens.size(), 4u);
+  EXPECT_EQ(result.tokens[0].location.line, 1u);
+  EXPECT_EQ(result.tokens[0].location.column, 1u);
+  EXPECT_EQ(result.tokens[1].location.line, 1u);
+  EXPECT_EQ(result.tokens[1].location.column, 5u);
+  EXPECT_EQ(result.tokens[2].location.line, 2u);
+  EXPECT_EQ(result.tokens[2].location.column, 1u);
+  EXPECT_EQ(result.tokens[3].location.line, 2u);
+  EXPECT_EQ(result.tokens[3].location.column, 3u);
 }
 
 TEST(Lexer, CompoundAssignIsTwoTokens) {
@@ -342,4 +348,16 @@ TEST(Lexer, ErrorMissingExponentDigit) {
 
 TEST(Lexer, ErrorMissingSignedExponentDigit) {
   check_error("1e+", "expected exponent digit");
+}
+
+TEST(Lexer, ReportsAllErrors) {
+  auto result =
+      Lexer("let x = @\nlet y = $\nlet z = 0x\n", "test.xy").tokenize();
+  ASSERT_EQ(result.errors.size(), 3u);
+  EXPECT_NE(result.errors[0].format().find("unrecognized character '@'"),
+            std::string::npos);
+  EXPECT_NE(result.errors[1].format().find("unrecognized character '$'"),
+            std::string::npos);
+  EXPECT_NE(result.errors[2].format().find("expected hex digit"),
+            std::string::npos);
 }

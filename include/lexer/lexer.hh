@@ -3,8 +3,6 @@
 #include "lexer/token.hh"
 
 #include <cstdint>
-#include <expected>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,11 +17,16 @@ struct LexError {
   std::string format() const;
 };
 
+struct LexResult {
+  std::vector<Token> tokens;
+  std::vector<LexError> errors;
+};
+
 class Lexer {
 public:
   Lexer(std::string_view source, std::string_view filename);
 
-  std::expected<std::vector<Token>, LexError> tokenize();
+  LexResult tokenize();
 
 private:
   Token next_token();
@@ -35,6 +38,7 @@ private:
 
   void skip_whitespace_and_comments();
   void skip_line_comment();
+  void skip_number_junk();
 
   Token make_token(TokenKind kind);
   Token lex_identifier();
@@ -56,9 +60,10 @@ private:
   std::uint32_t column_ = 1;
   std::uint32_t start_line_ = 1;
   std::uint32_t start_column_ = 1;
-  std::optional<LexError> error_;
+  std::vector<LexError> errors_;
 };
 
 void print_token_table(const std::vector<Token> &tokens);
+void print_lex_errors(const std::vector<LexError> &errors);
 
 } // namespace xiaoyu
