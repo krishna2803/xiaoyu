@@ -13,7 +13,34 @@ Xiaoyu is a toy compiler written in C++23 for the Xiaoyu programming language.
 
 # Building
 
+Requires CMake 3.22+, a C++23 compiler (Clang or GCC), and Ninja or Make.
+
+```sh
+./run.sh
+```
+
+Manual:
+
+```sh
+cmake -G Ninja -S . -B build \
+  -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_CXX_COMPILER=clang++ \
+  -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
+  -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
+  -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+
+cmake --build build
+```
+
 # Testing
+
+```sh
+./run.sh
+./run.sh ./build/xiaoyu
+ctest --test-dir build --output-on-failure -V
+./build/xiaoyu tests/testcases/valid/01_hello.xy
+```
 
 # TODO
 - [x] Lexer
