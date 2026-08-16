@@ -1,4 +1,5 @@
 #include "lexer/lexer.hh"
+#include "utils/colours.hh"
 
 #include <fstream>
 #include <iostream>
@@ -7,14 +8,17 @@
 
 int main(int argc, char **argv) {
   if (argc != 2) {
-    std::cerr << "Usage: xiaoyu <file.xy>\n";
+    std::cerr << xiaoyu::colours::kRed << "Usage: xiaoyu <file.xy>\n"
+              << xiaoyu::colours::kReset;
     return 1;
   }
 
   const std::string path = argv[1];
   std::ifstream in(path, std::ios::binary);
   if (!in) {
-    std::cerr << "error: could not open file '" << path << "'\n";
+    std::cerr << xiaoyu::colours::kRed << "error: could not open file '" << path
+              << "'\n"
+              << xiaoyu::colours::kReset;
     return 1;
   }
 

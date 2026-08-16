@@ -1,4 +1,5 @@
 #include "lexer/lexer.hh"
+#include "utils/colours.hh"
 
 #include <algorithm>
 #include <array>
@@ -490,17 +491,20 @@ void print_token_table(const std::vector<Token> &tokens) {
     tok_w = std::max(tok_w, to_string(token.kind).size());
   }
 
-  std::println("{:<{}}  {:<{}}  {}", "Lexeme", lex_w, "Token", tok_w, "Loc");
+  std::println("{}{:<{}}{}  {}{:<{}}{}  {}{}{}", colours::kCyan, "Lexeme",
+               lex_w, colours::kReset, colours::kCyan, "Token", tok_w,
+               colours::kReset, colours::kCyan, "Loc", colours::kReset);
   for (const auto &token : tokens) {
-    std::println("{:<{}}  {:<{}}  {}:{}", token.lexeme, lex_w,
-                 to_string(token.kind), tok_w, token.location.line,
-                 token.location.column);
+    std::println("{}{:<{}}{}  {}{:<{}}{}  {}{}:{}{}", colours::kGreen,
+                 token.lexeme, lex_w, colours::kReset, colours::kYellow,
+                 to_string(token.kind), tok_w, colours::kReset, colours::kBlue,
+                 token.location.line, token.location.column, colours::kReset);
   }
 }
 
 void print_lex_errors(const std::vector<LexError> &errors) {
   for (const auto &error : errors) {
-    std::cerr << error.format() << "\n";
+    std::cerr << colours::kRed << error.format() << colours::kReset << "\n";
   }
 }
 

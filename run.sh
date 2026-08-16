@@ -127,7 +127,8 @@ cmake -G "$GENERATOR" -S . -B "$BUILD_DIR" \
   -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
   -DCMAKE_C_FLAGS="$SANITIZE" \
   -DCMAKE_CXX_FLAGS="$SANITIZE" \
-  -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+  -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" \
+  -DXIAOYU_COLOURS="${XIAOYU_COLOURS:-no}"
 
 cmake --build "$BUILD_DIR"
 ctest --test-dir "$BUILD_DIR" --output-on-failure -V

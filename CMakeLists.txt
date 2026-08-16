@@ -14,6 +14,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(XIAOYU_BUILD_TESTS "Build GoogleTest-based validation tests" ON)
+set(XIAOYU_COLOURS "no" CACHE STRING "Enable ANSI colour output (yes/no)")
 
 add_subdirectory(include)
 add_subdirectory(src)
