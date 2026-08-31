@@ -1,0 +1,17 @@
+enum color { red; green; blue }
+
+fun paint(c: color) {
+  match c {
+    red { cwrite "warm"; }
+    green { cwrite "leaf"; }
+    blue { cwrite "sky"; }
+  }
+
+  let flag: bool = true;
+  let empty = nil;
+  if flag {
+    break;
+  } else {
+    continue;
+  }
+}

@@ -1,0 +1,16 @@
+struct node {
+  val: i32;
+  left: opt ref node;
+  right: opt ref node;
+}
+
+fun make_leaf(v: i32) -> node {
+  return mut node {
+    v,
+    nil,
+    nil
+  };
+}
+
+fun main {
+}

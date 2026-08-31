@@ -1,0 +1,10 @@
+enum empty {}
+enum color { red; green; blue; }
+
+fun f() {
+  return;
+}
+
+fun g() -> bool {
+  return true;
+}
