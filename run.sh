@@ -56,7 +56,38 @@ run_file_tests() {
   return "$status"
 }
 
+ensure_submodules() {
+  if [ -f vendor/googletest/CMakeLists.txt ]; then
+    return 0
+  fi
+
+  echo "Initializing git submodules..."
+  if ! command -v git >/dev/null 2>&1; then
+    echo "error: vendor/googletest is missing and git was not found." >&2
+    echo "clone with --recurse-submodules, or run: git submodule update --init --recursive" >&2
+    exit 1
+  fi
+  git submodule update --init --recursive
+}
+
+have_compiler() {
+  command -v clang++ >/dev/null 2>&1 ||
+    command -v g++ >/dev/null 2>&1 ||
+    command -v c++ >/dev/null 2>&1
+}
+
+have_deps() {
+  command -v cmake >/dev/null 2>&1 &&
+    have_compiler &&
+    { command -v ninja >/dev/null 2>&1 || command -v make >/dev/null 2>&1; }
+}
+
 install_deps() {
+  if have_deps; then
+    echo "Dependencies already present; skipping install."
+    return 0
+  fi
+
   echo "Installing dependencies..."
 
   os="$(uname -s)"
@@ -95,6 +126,7 @@ if [ "$#" -ge 1 ]; then
 fi
 
 install_deps
+ensure_submodules
 
 # cmake -G Ninja -S . -B build \
 #   -DCMAKE_C_COMPILER=clang \
