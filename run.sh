@@ -9,8 +9,30 @@ run_file_tests() {
   exe="$1"
   status=0
 
-  echo "valid tests"
-  for f in tests/testcases/valid/*.xy; do
+  echo "lexer valid"
+  for f in tests/lexer/valid/*.xy; do
+    echo "--- $f ---"
+    if ! "$exe" --lex "$f"; then
+      echo "FAILED: expected success for $f"
+      status=1
+    fi
+    echo
+  done
+
+  echo "lexer invalid"
+  for f in tests/lexer/invalid/*.xy; do
+    echo "--- $f ---"
+    if "$exe" --lex "$f"; then
+      echo "FAILED: expected lex error for $f"
+      status=1
+    else
+      echo "(exited with error as expected)"
+    fi
+    echo
+  done
+
+  echo "parser valid"
+  for f in tests/parser/valid/*.xy; do
     echo "--- $f ---"
     if ! "$exe" "$f"; then
       echo "FAILED: expected success for $f"
@@ -19,11 +41,11 @@ run_file_tests() {
     echo
   done
 
-  echo "invalid tests"
-  for f in tests/testcases/invalid/*.xy; do
+  echo "parser invalid"
+  for f in tests/parser/invalid/*.xy; do
     echo "--- $f ---"
     if "$exe" "$f"; then
-      echo "FAILED: expected lex error for $f"
+      echo "FAILED: expected parse error for $f"
       status=1
     else
       echo "(exited with error as expected)"
