@@ -1,0 +1,15 @@
+fun main {
+  let guess = 3;
+  if guess < 1 {
+    cwrite "low";
+  } elif guess > 9 {
+    cwrite "high";
+  } elif guess == 5 {
+    cwrite "mid";
+  } else {
+    cwrite "ok";
+  }
+
+  let n = guess as i32;
+  let wide = n as isize;
+}

@@ -1,19 +1,27 @@
 #include "lexer/lexer.hh"
+#include "parser/parser.hh"
 #include "utils/colours.hh"
 
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <string>
+#include <string_view>
 
 int main(int argc, char **argv) {
-  if (argc != 2) {
-    std::cerr << xiaoyu::colours::kRed << "Usage: xiaoyu <file.xy>\n"
+  bool lex_only = false;
+  std::string path;
+  if (argc == 3 && std::string_view(argv[1]) == "--lex") {
+    lex_only = true;
+    path = argv[2];
+  } else if (argc == 2) {
+    path = argv[1];
+  } else {
+    std::cerr << xiaoyu::colours::kRed << "Usage: xiaoyu [--lex] <file.xy>\n"
               << xiaoyu::colours::kReset;
     return 1;
   }
 
-  const std::string path = argv[1];
   std::ifstream in(path, std::ios::binary);
   if (!in) {
     std::cerr << xiaoyu::colours::kRed << "error: could not open file '" << path
@@ -25,12 +33,24 @@ int main(int argc, char **argv) {
   const std::string source{std::istreambuf_iterator<char>(in),
                            std::istreambuf_iterator<char>()};
   xiaoyu::Lexer lexer(source, path);
-  xiaoyu::LexResult result = lexer.tokenize();
-  if (!result.errors.empty()) {
-    xiaoyu::print_lex_errors(result.errors);
+  xiaoyu::LexResult lex = lexer.tokenize();
+  if (!lex.errors.empty()) {
+    xiaoyu::print_lex_errors(lex.errors);
     return 1;
   }
 
-  xiaoyu::print_token_table(result.tokens);
+  if (lex_only) {
+    xiaoyu::print_token_table(lex.tokens);
+    return 0;
+  }
+
+  xiaoyu::Parser parser(lex.tokens, path);
+  xiaoyu::ParseResult parsed = parser.parse();
+  if (!parsed.errors.empty()) {
+    xiaoyu::print_parse_errors(parsed.errors);
+    return 1;
+  }
+
+  xiaoyu::print_token_table(lex.tokens);
   return 0;
 }

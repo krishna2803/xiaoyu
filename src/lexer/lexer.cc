@@ -484,15 +484,15 @@ Token Lexer::next_token() {
 }
 
 void print_token_table(const std::vector<Token> &tokens) {
-  std::size_t lex_w = std::string_view{"Lexeme"}.size();
-  std::size_t tok_w = std::string_view{"Token"}.size();
+  std::size_t lex_w = std::string_view{"Token"}.size();
+  std::size_t tok_w = std::string_view{"Token_Type"}.size();
   for (const auto &token : tokens) {
     lex_w = std::max(lex_w, token.lexeme.size());
     tok_w = std::max(tok_w, to_string(token.kind).size());
   }
 
-  std::println("{}{:<{}}{}  {}{:<{}}{}  {}{}{}", colours::kCyan, "Lexeme",
-               lex_w, colours::kReset, colours::kCyan, "Token", tok_w,
+  std::println("{}{:<{}}{}  {}{:<{}}{}  {}{}{}", colours::kCyan, "Token", lex_w,
+               colours::kReset, colours::kCyan, "Token_Type", tok_w,
                colours::kReset, colours::kCyan, "Loc", colours::kReset);
   for (const auto &token : tokens) {
     std::println("{}{:<{}}{}  {}{:<{}}{}  {}{}:{}{}", colours::kGreen,

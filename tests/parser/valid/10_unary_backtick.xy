@@ -1,0 +1,7 @@
+fun main {
+  let a = -1;
+  let b = ~0;
+  let c = `1;
+  let d = !false;
+  let e = -~a;
+}

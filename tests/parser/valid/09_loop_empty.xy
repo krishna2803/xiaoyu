@@ -1,0 +1,11 @@
+fun empty() {
+  loop {
+    break;
+  }
+  {
+    let x = 1;
+  }
+}
+
+fun main {
+}

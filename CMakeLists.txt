@@ -21,6 +21,11 @@ add_subdirectory(src)
 
 if(XIAOYU_BUILD_TESTS)
   enable_testing()
+  if(NOT EXISTS "${CMAKE_SOURCE_DIR}/vendor/googletest/CMakeLists.txt")
+    message(FATAL_ERROR
+      "vendor/googletest is missing. Clone with --recurse-submodules, "
+      "or run: git submodule update --init --recursive")
+  endif()
   add_subdirectory(vendor/googletest)
   add_subdirectory(tests)
 endif()

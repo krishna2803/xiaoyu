@@ -41,12 +41,14 @@ cmake --build build
 ./run.sh
 ./run.sh ./build/xiaoyu
 ctest --test-dir build --output-on-failure -V
-./build/xiaoyu tests/testcases/valid/01_hello.xy
+./build/xiaoyu tests/lexer/valid/01_hello.xy
+./build/xiaoyu --lex tests/lexer/valid/03_numbers.xy
+./build/xiaoyu tests/parser/valid/01_hello.xy
 ```
 
 # TODO
 - [x] Lexer
-- [ ] Parser
+- [x] Parser
 - [ ] Basic Arithmetic and Logical Oprators
 - [ ] `if` - `else`
 - [ ] Arrays
