@@ -1,6 +1,7 @@
 #include "lexer/lexer.hh"
 #include "parser/parser.hh"
 #include "utils/colours.hh"
+#include "utils/diagnostic.hh"
 
 #include <fstream>
 #include <iostream>
@@ -35,7 +36,7 @@ int main(int argc, char **argv) {
   xiaoyu::Lexer lexer(source, path);
   xiaoyu::LexResult lex = lexer.tokenize();
   if (!lex.errors.empty()) {
-    xiaoyu::print_lex_errors(lex.errors);
+    xiaoyu::print_diagnostics(lex.errors);
     return 1;
   }
 

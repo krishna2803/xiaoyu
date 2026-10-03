@@ -1,7 +1,11 @@
+// token kinds and the keyword table. a new keyword means touching the enum,
+// kKeywords and to_string, will have to see if that can be one list
+
 #pragma once
 
+#include "utils/location.hh"
+
 #include <array>
-#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -9,17 +13,13 @@
 
 namespace xiaoyu {
 
-struct SourceLocation {
-  std::uint32_t line = 1;
-  std::uint32_t column = 1;
-};
-
 enum class TokenKind {
   Eof,
   Identifier,
   IntLiteral,
   FloatLiteral,
   StringLiteral,
+  CharLiteral,
 
   KwI8,
   KwI16,
@@ -54,6 +54,8 @@ enum class TokenKind {
   KwTrue,
   KwFalse,
   KwStruct,
+  KwNew,
+  KwFree,
 
   OpArrow,
   OpPeriod,
@@ -95,21 +97,23 @@ struct Token {
   TokenKind kind = TokenKind::Eof;
   std::string lexeme;
   SourceLocation location;
+  bool space_before = false;
 };
 
-inline constexpr std::array<std::pair<std::string_view, TokenKind>, 33>
+inline constexpr std::array<std::pair<std::string_view, TokenKind>, 35>
     kKeywords{{
         {"bool", TokenKind::KwBool},     {"break", TokenKind::KwBreak},
         {"byte", TokenKind::KwByte},     {"continue", TokenKind::KwContinue},
         {"else", TokenKind::KwElse},     {"enum", TokenKind::KwEnum},
         {"f32", TokenKind::KwF32},       {"f64", TokenKind::KwF64},
-        {"false", TokenKind::KwFalse},   {"fun", TokenKind::KwFun},
-        {"i16", TokenKind::KwI16},       {"i32", TokenKind::KwI32},
-        {"i64", TokenKind::KwI64},       {"i8", TokenKind::KwI8},
-        {"if", TokenKind::KwIf},         {"import", TokenKind::KwImport},
-        {"isize", TokenKind::KwIsize},   {"let", TokenKind::KwLet},
-        {"loop", TokenKind::KwLoop},     {"match", TokenKind::KwMatch},
-        {"mut", TokenKind::KwMut},       {"nil", TokenKind::KwNil},
+        {"false", TokenKind::KwFalse},   {"free", TokenKind::KwFree},
+        {"fun", TokenKind::KwFun},       {"i16", TokenKind::KwI16},
+        {"i32", TokenKind::KwI32},       {"i64", TokenKind::KwI64},
+        {"i8", TokenKind::KwI8},         {"if", TokenKind::KwIf},
+        {"import", TokenKind::KwImport}, {"isize", TokenKind::KwIsize},
+        {"let", TokenKind::KwLet},       {"loop", TokenKind::KwLoop},
+        {"match", TokenKind::KwMatch},   {"mut", TokenKind::KwMut},
+        {"new", TokenKind::KwNew},       {"nil", TokenKind::KwNil},
         {"opt", TokenKind::KwOpt},       {"ref", TokenKind::KwRef},
         {"return", TokenKind::KwReturn}, {"struct", TokenKind::KwStruct},
         {"true", TokenKind::KwTrue},     {"u16", TokenKind::KwU16},
@@ -139,6 +143,8 @@ constexpr std::string_view to_string(TokenKind kind) {
     return "float_literal";
   case TokenKind::StringLiteral:
     return "string_literal";
+  case TokenKind::CharLiteral:
+    return "char_literal";
   case TokenKind::KwI8:
     return "i8";
   case TokenKind::KwI16:
@@ -205,6 +211,10 @@ constexpr std::string_view to_string(TokenKind kind) {
     return "false";
   case TokenKind::KwStruct:
     return "struct";
+  case TokenKind::KwNew:
+    return "new";
+  case TokenKind::KwFree:
+    return "free";
   case TokenKind::OpArrow:
     return "op arrow";
   case TokenKind::OpPeriod:
