@@ -1,0 +1,4 @@
+fun main {
+  let mut count = 3;
+  let before = --count;
+}

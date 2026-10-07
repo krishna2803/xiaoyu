@@ -1,0 +1,13 @@
+struct node {
+  value: i32;
+  next: opt ref node;
+}
+
+fun main {
+  let n = new node { 1, nil };
+  let xs = new [i32; 10];
+  let cell = new i64;
+  free n;
+  free xs;
+  free cell;
+}

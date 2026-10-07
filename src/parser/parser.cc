@@ -1,8 +1,9 @@
+// the parser. an error puts it in panic mode until the next statement or
+// item so one mistake gives one error
+
 #include "parser/parser.hh"
-#include "utils/colours.hh"
 
 #include <format>
-#include <iostream>
 #include <memory>
 #include <optional>
 #include <string>
@@ -35,37 +36,40 @@ constexpr bool is_primitive_type(TokenKind kind) {
   }
 }
 
-Expr make_literal(const Token &token) {
-  Expr expr;
-  expr.location = token.location;
-  expr.data = Expr::Literal{token.kind, token.lexeme};
-  return expr;
+constexpr bool is_literal(TokenKind kind) {
+  switch (kind) {
+  case TokenKind::IntLiteral:
+  case TokenKind::FloatLiteral:
+  case TokenKind::StringLiteral:
+  case TokenKind::CharLiteral:
+  case TokenKind::KwTrue:
+  case TokenKind::KwFalse:
+  case TokenKind::KwNil:
+    return true;
+  default:
+    return false;
+  }
+}
+
+std::unique_ptr<Expr> boxed(Expr expr) {
+  return std::make_unique<Expr>(std::move(expr));
 }
 
 Expr make_binary(BinOp op, Expr left, Expr right) {
   Expr expr;
   expr.location = left.location;
-  expr.data = Expr::Binary{
-      op,
-      std::make_unique<Expr>(std::move(left)),
-      std::make_unique<Expr>(std::move(right)),
-  };
+  expr.data = Expr::Binary{op, boxed(std::move(left)), boxed(std::move(right))};
   return expr;
 }
 
-Expr make_unary(UnOp op, Expr inner, SourceLocation location) {
+Expr make_unary(UnOp op, Expr operand, SourceLocation location) {
   Expr expr;
   expr.location = location;
-  expr.data = Expr::Unary{op, std::make_unique<Expr>(std::move(inner))};
+  expr.data = Expr::Unary{op, boxed(std::move(operand))};
   return expr;
 }
 
 } // namespace
-
-std::string ParseError::format() const {
-  return std::format("{}:{}:{}: error: {}", filename, location.line,
-                     location.column, message);
-}
 
 Parser::Parser(const std::vector<Token> &tokens, std::string_view filename)
     : tokens_(&tokens), filename_(filename) {
@@ -84,15 +88,11 @@ const Token &Parser::peek(std::size_t ahead) const {
   return (*tokens_)[current_ + ahead];
 }
 
-const Token &Parser::previous() const { return previous_; }
-
 Token Parser::advance() {
-  if (!is_at_end()) {
-    previous_ = (*tokens_)[current_];
-    current_ += 1;
-    return previous_;
+  if (is_at_end()) {
+    return eof_;
   }
-  return eof_;
+  return (*tokens_)[current_++];
 }
 
 bool Parser::check(TokenKind kind) const { return peek().kind == kind; }
@@ -113,8 +113,25 @@ bool Parser::expect(TokenKind kind, std::string_view what) {
   return false;
 }
 
+bool Parser::at_item_start() const {
+  switch (peek().kind) {
+  case TokenKind::KwImport:
+  case TokenKind::KwStruct:
+  case TokenKind::KwEnum:
+    return true;
+  case TokenKind::KwFun:
+    return peek(1).kind == TokenKind::Identifier;
+  default:
+    return false;
+  }
+}
+
 void Parser::set_error(std::string message) {
-  errors_.push_back(ParseError{
+  if (panic_) {
+    return;
+  }
+  panic_ = true;
+  errors_.push_back(Diagnostic{
       .filename = filename_,
       .location = peek().location,
       .message = std::move(message),
@@ -122,36 +139,48 @@ void Parser::set_error(std::string message) {
 }
 
 void Parser::synchronize_item() {
-  if (!is_at_end()) {
-    advance();
-  }
-  while (!is_at_end()) {
-    if (check(TokenKind::KwImport) || check(TokenKind::KwStruct) ||
-        check(TokenKind::KwEnum) || check(TokenKind::KwFun)) {
-      return;
-    }
+  panic_ = false;
+  while (!is_at_end() && !at_item_start()) {
     advance();
   }
 }
 
+void Parser::end_statement() {
+  if (match(TokenKind::OpSemicolon)) {
+    panic_ = false;
+    return;
+  }
+  set_error("expected ';'");
+}
+
 void Parser::synchronize_stmt() {
-  while (!is_at_end()) {
-    if (check(TokenKind::OpRCurl)) {
+  panic_ = false;
+  std::size_t depth = 0;
+  while (!is_at_end() && !at_item_start()) {
+    if (depth == 0 && check(TokenKind::OpRCurl)) {
       return;
     }
-    if (match(TokenKind::OpSemicolon)) {
-      return;
+    if (match(TokenKind::OpLCurl)) {
+      ++depth;
+    } else if (match(TokenKind::OpRCurl)) {
+      --depth;
+    } else if (match(TokenKind::OpSemicolon)) {
+      if (depth == 0) {
+        return;
+      }
+    } else {
+      advance();
     }
-    advance();
   }
 }
 
 ParseResult Parser::parse() {
   ParseResult result;
   while (!is_at_end()) {
-    std::size_t before = errors_.size();
-    result.program.items.push_back(parse_item());
-    if (errors_.size() > before) {
+    if (auto item = parse_item()) {
+      result.program.items.push_back(std::move(*item));
+    }
+    if (panic_) {
       synchronize_item();
     }
   }
@@ -159,67 +188,63 @@ ParseResult Parser::parse() {
   return result;
 }
 
-Item Parser::parse_item() {
-  if (check(TokenKind::KwImport)) {
+std::optional<Item> Parser::parse_item() {
+  switch (peek().kind) {
+  case TokenKind::KwImport:
     return parse_import();
-  }
-  if (check(TokenKind::KwStruct)) {
+  case TokenKind::KwStruct:
     return parse_struct();
-  }
-  if (check(TokenKind::KwEnum)) {
+  case TokenKind::KwEnum:
     return parse_enum();
-  }
-  if (check(TokenKind::KwFun)) {
+  case TokenKind::KwFun:
     return parse_fun();
+  default:
+    set_error("expected import, struct, enum, or fun");
+    return std::nullopt;
   }
-  set_error("expected import, struct, enum, or fun");
-  Import dummy;
-  dummy.location = peek().location;
-  return dummy;
 }
 
 Import Parser::parse_import() {
   Import item;
-  item.location = peek().location;
-  expect(TokenKind::KwImport, "'import'");
-  if (!check(TokenKind::Identifier)) {
-    set_error("expected identifier after import");
-    return item;
-  }
-  item.path.push_back(advance().lexeme);
-  while (match(TokenKind::OpPeriod)) {
+  item.location = advance().location;
+  do {
     if (!check(TokenKind::Identifier)) {
-      set_error("expected identifier after '.'");
-      break;
+      set_error("expected module name");
+      return item;
     }
     item.path.push_back(advance().lexeme);
-  }
+  } while (match(TokenKind::OpPeriod));
   expect(TokenKind::OpSemicolon, "';'");
   return item;
 }
 
 StructDecl Parser::parse_struct() {
   StructDecl item;
-  item.location = peek().location;
-  expect(TokenKind::KwStruct, "'struct'");
+  item.location = advance().location;
   if (!check(TokenKind::Identifier)) {
-    set_error("expected identifier after struct");
-  } else {
-    item.name = advance().lexeme;
+    set_error("expected struct name");
+    return item;
   }
-  expect(TokenKind::OpLCurl, "'{'");
-  while (!check(TokenKind::OpRCurl) && !is_at_end()) {
+  item.name = advance().lexeme;
+  if (!expect(TokenKind::OpLCurl, "'{'")) {
+    return item;
+  }
+  while (!check(TokenKind::OpRCurl) && !is_at_end() && !at_item_start()) {
     FieldDecl field;
     field.location = peek().location;
     if (!check(TokenKind::Identifier)) {
       set_error("expected field name");
+    } else {
+      field.name = advance().lexeme;
+      if (expect(TokenKind::OpColon, "':'")) {
+        field.type = parse_type();
+        end_statement();
+      }
+    }
+    if (panic_) {
       synchronize_stmt();
       continue;
     }
-    field.name = advance().lexeme;
-    expect(TokenKind::OpColon, "':'");
-    field.type = parse_type();
-    expect(TokenKind::OpSemicolon, "';'");
     item.fields.push_back(std::move(field));
   }
   expect(TokenKind::OpRCurl, "'}'");
@@ -228,20 +253,18 @@ StructDecl Parser::parse_struct() {
 
 EnumDecl Parser::parse_enum() {
   EnumDecl item;
-  item.location = peek().location;
-  expect(TokenKind::KwEnum, "'enum'");
+  item.location = advance().location;
   if (!check(TokenKind::Identifier)) {
-    set_error("expected identifier after enum");
-  } else {
-    item.name = advance().lexeme;
+    set_error("expected enum name");
+    return item;
   }
-  expect(TokenKind::OpLCurl, "'{'");
-  while (!check(TokenKind::OpRCurl) && !is_at_end()) {
-    if (!check(TokenKind::Identifier)) {
-      set_error("expected variant name");
-      break;
-    }
-    item.variants.push_back(advance().lexeme);
+  item.name = advance().lexeme;
+  if (!expect(TokenKind::OpLCurl, "'{'")) {
+    return item;
+  }
+  while (check(TokenKind::Identifier)) {
+    Token variant = advance();
+    item.variants.push_back(EnumVariant{variant.lexeme, variant.location});
     if (!match(TokenKind::OpSemicolon)) {
       break;
     }
@@ -252,22 +275,14 @@ EnumDecl Parser::parse_enum() {
 
 FunDecl Parser::parse_fun() {
   FunDecl item;
-  item.location = peek().location;
-  expect(TokenKind::KwFun, "'fun'");
+  item.location = advance().location;
   if (!check(TokenKind::Identifier)) {
-    set_error("expected identifier after fun");
-  } else {
-    item.name = advance().lexeme;
+    set_error("expected function name");
+    return item;
   }
-  if (match(TokenKind::OpLParen)) {
-    item.has_parens = true;
-    if (!check(TokenKind::OpRParen)) {
-      item.params.push_back(parse_param());
-      while (match(TokenKind::OpComma)) {
-        item.params.push_back(parse_param());
-      }
-    }
-    expect(TokenKind::OpRParen, "')'");
+  item.name = advance().lexeme;
+  if (check(TokenKind::OpLParen)) {
+    parse_params(item);
   }
   if (match(TokenKind::OpArrow)) {
     item.return_type = parse_type();
@@ -276,39 +291,78 @@ FunDecl Parser::parse_fun() {
   return item;
 }
 
+void Parser::parse_params(FunDecl &fun) {
+  fun.has_parens = expect(TokenKind::OpLParen, "'('");
+  if (!fun.has_parens) {
+    return;
+  }
+  if (!check(TokenKind::OpRParen)) {
+    do {
+      fun.params.push_back(parse_param());
+    } while (match(TokenKind::OpComma));
+  }
+  expect(TokenKind::OpRParen, "')'");
+}
+
 Param Parser::parse_param() {
   Param param;
-  param.location = peek().location;
+  param.var.mut = match(TokenKind::KwMut);
+  param.var.location = peek().location;
   if (!check(TokenKind::Identifier)) {
     set_error("expected parameter name");
-  } else {
-    param.name = advance().lexeme;
+    return param;
   }
-  expect(TokenKind::OpColon, "':'");
-  param.type = parse_type();
+  param.var.name = advance().lexeme;
+  if (expect(TokenKind::OpColon, "':'")) {
+    param.type = parse_type();
+  }
   return param;
 }
 
-Type Parser::parse_type() {
-  Type type;
+TypeExpr Parser::parse_type() {
+  TypeExpr type;
   type.location = peek().location;
   while (check(TokenKind::KwOpt) || check(TokenKind::KwRef)) {
     type.prefixes.push_back(advance().kind);
   }
-  if (match(TokenKind::OpLSquare)) {
-    type.kind = Type::Kind::Array;
-    type.array_elem = std::make_unique<Type>(parse_type());
-    expect(TokenKind::OpRSquare, "']'");
-    return type;
-  }
+
   if (is_primitive_type(peek().kind)) {
-    type.kind = Type::Kind::Primitive;
+    type.kind = TypeExpr::Kind::Primitive;
     type.primitive = advance().kind;
     return type;
   }
   if (check(TokenKind::Identifier)) {
-    type.kind = Type::Kind::Named;
+    type.kind = TypeExpr::Kind::Named;
     type.name = advance().lexeme;
+    return type;
+  }
+  if (match(TokenKind::OpLSquare)) {
+    type.kind = TypeExpr::Kind::Array;
+    type.element = std::make_unique<TypeExpr>(parse_type());
+    if (match(TokenKind::OpSemicolon)) {
+      if (!check(TokenKind::IntLiteral)) {
+        set_error("expected array length");
+        return type;
+      }
+      type.length = advance();
+    }
+    expect(TokenKind::OpRSquare, "']'");
+    return type;
+  }
+  if (match(TokenKind::KwFun)) {
+    type.kind = TypeExpr::Kind::Fun;
+    if (!expect(TokenKind::OpLParen, "'('")) {
+      return type;
+    }
+    if (!check(TokenKind::OpRParen)) {
+      do {
+        type.params.push_back(parse_type());
+      } while (match(TokenKind::OpComma));
+    }
+    expect(TokenKind::OpRParen, "')'");
+    if (match(TokenKind::OpArrow)) {
+      type.result = std::make_unique<TypeExpr>(parse_type());
+    }
     return type;
   }
   set_error("expected type");
@@ -318,11 +372,12 @@ Type Parser::parse_type() {
 Block Parser::parse_block() {
   Block block;
   block.location = peek().location;
-  expect(TokenKind::OpLCurl, "'{'");
-  while (!check(TokenKind::OpRCurl) && !is_at_end()) {
-    std::size_t before = errors_.size();
+  if (!expect(TokenKind::OpLCurl, "'{'")) {
+    return block;
+  }
+  while (!check(TokenKind::OpRCurl) && !is_at_end() && !at_item_start()) {
     block.items.push_back(parse_block_item());
-    if (errors_.size() > before) {
+    if (panic_) {
       synchronize_stmt();
     }
   }
@@ -339,49 +394,52 @@ Stmt Parser::parse_block_item() {
 
 Stmt Parser::parse_let() {
   Stmt stmt;
-  stmt.location = peek().location;
+  stmt.location = advance().location;
   Stmt::Let let;
-  expect(TokenKind::KwLet, "'let'");
-  let.mut = match(TokenKind::KwMut);
+  let.var.mut = match(TokenKind::KwMut);
+  let.var.location = peek().location;
   if (!check(TokenKind::Identifier)) {
-    set_error("expected identifier after let");
-  } else {
-    let.name = advance().lexeme;
+    set_error("expected variable name");
+    stmt.data = std::move(let);
+    return stmt;
   }
+  let.var.name = advance().lexeme;
   if (match(TokenKind::OpColon)) {
     let.type = parse_type();
   }
   if (match(TokenKind::OpAssign)) {
     let.init = parse_expr();
   }
-  expect(TokenKind::OpSemicolon, "';'");
+  end_statement();
   stmt.data = std::move(let);
   return stmt;
 }
 
 Stmt Parser::parse_statement() {
-  if (check(TokenKind::KwIf)) {
+  switch (peek().kind) {
+  case TokenKind::KwIf:
     return parse_if();
-  }
-  if (check(TokenKind::KwLoop)) {
+  case TokenKind::KwLoop:
     return parse_loop();
-  }
-  if (check(TokenKind::KwMatch)) {
+  case TokenKind::KwMatch:
     return parse_match();
-  }
-  if (check(TokenKind::KwReturn)) {
+  case TokenKind::KwReturn:
     return parse_return();
+  case TokenKind::KwFree:
+    return parse_free();
+  default:
+    break;
   }
 
   Stmt stmt;
   stmt.location = peek().location;
   if (match(TokenKind::KwBreak)) {
-    expect(TokenKind::OpSemicolon, "';'");
+    end_statement();
     stmt.data = Stmt::Break{};
     return stmt;
   }
   if (match(TokenKind::KwContinue)) {
-    expect(TokenKind::OpSemicolon, "';'");
+    end_statement();
     stmt.data = Stmt::Continue{};
     return stmt;
   }
@@ -391,22 +449,23 @@ Stmt Parser::parse_statement() {
   }
 
   stmt.data = Stmt::ExprStmt{parse_expr()};
-  expect(TokenKind::OpSemicolon, "';'");
+  end_statement();
   return stmt;
 }
 
 Stmt Parser::parse_if() {
   Stmt stmt;
-  stmt.location = peek().location;
-  expect(TokenKind::KwIf, "'if'");
+  stmt.location = advance().location;
   Stmt::If node;
   node.cond = parse_expr();
   node.then_block = std::make_unique<Block>(parse_block());
   while (check(TokenKind::Identifier) && peek().lexeme == "elif") {
     advance();
     Expr cond = parse_expr();
-    auto block = std::make_unique<Block>(parse_block());
-    node.elifs.emplace_back(std::move(cond), std::move(block));
+    node.elifs.push_back(Stmt::ElseIf{
+        std::move(cond),
+        std::make_unique<Block>(parse_block()),
+    });
   }
   if (match(TokenKind::KwElse)) {
     node.else_block = std::make_unique<Block>(parse_block());
@@ -417,8 +476,7 @@ Stmt Parser::parse_if() {
 
 Stmt Parser::parse_loop() {
   Stmt stmt;
-  stmt.location = peek().location;
-  expect(TokenKind::KwLoop, "'loop'");
+  stmt.location = advance().location;
   Stmt::Loop node;
   if (match(TokenKind::KwUntil)) {
     node.until = parse_expr();
@@ -430,18 +488,21 @@ Stmt Parser::parse_loop() {
 
 Stmt Parser::parse_match() {
   Stmt stmt;
-  stmt.location = peek().location;
-  expect(TokenKind::KwMatch, "'match'");
+  stmt.location = advance().location;
   Stmt::Match node;
-  node.expr = parse_expr();
-  expect(TokenKind::OpLCurl, "'{'");
-  while (!check(TokenKind::OpRCurl) && !is_at_end()) {
-    Stmt::MatchArm arm;
-    if (!check(TokenKind::Identifier)) {
-      set_error("expected match arm name");
+  node.scrutinee = parse_expr();
+  if (!expect(TokenKind::OpLCurl, "'{'")) {
+    stmt.data = std::move(node);
+    return stmt;
+  }
+  while (!check(TokenKind::OpRCurl) && !is_at_end() && !at_item_start()) {
+    if (!check(TokenKind::Identifier) && !check(TokenKind::IntLiteral) &&
+        !check(TokenKind::CharLiteral)) {
+      set_error("expected match arm pattern");
       break;
     }
-    arm.name = advance().lexeme;
+    Stmt::MatchArm arm;
+    arm.pattern = advance();
     arm.body = std::make_unique<Block>(parse_block());
     node.arms.push_back(std::move(arm));
   }
@@ -452,14 +513,21 @@ Stmt Parser::parse_match() {
 
 Stmt Parser::parse_return() {
   Stmt stmt;
-  stmt.location = peek().location;
-  expect(TokenKind::KwReturn, "'return'");
+  stmt.location = advance().location;
   Stmt::Return node;
   if (!check(TokenKind::OpSemicolon)) {
-    node.expr = parse_expr();
+    node.value = parse_expr();
   }
-  expect(TokenKind::OpSemicolon, "';'");
+  end_statement();
   stmt.data = std::move(node);
+  return stmt;
+}
+
+Stmt Parser::parse_free() {
+  Stmt stmt;
+  stmt.location = advance().location;
+  stmt.data = Stmt::Free{parse_expr()};
+  end_statement();
   return stmt;
 }
 
@@ -519,9 +587,9 @@ Expr Parser::parse_ternary() {
   Expr expr;
   expr.location = cond.location;
   expr.data = Expr::Ternary{
-      std::make_unique<Expr>(std::move(cond)),
-      std::make_unique<Expr>(std::move(then_expr)),
-      std::make_unique<Expr>(std::move(else_expr)),
+      boxed(std::move(cond)),
+      boxed(std::move(then_expr)),
+      boxed(std::move(else_expr)),
   };
   return expr;
 }
@@ -572,8 +640,7 @@ Expr Parser::parse_bit_and() {
 Expr Parser::parse_equality() {
   Expr expr = parse_rel();
   while (check(TokenKind::OpEq) || check(TokenKind::OpNeq)) {
-    BinOp op = peek().kind == TokenKind::OpEq ? BinOp::Eq : BinOp::Neq;
-    advance();
+    BinOp op = advance().kind == TokenKind::OpEq ? BinOp::Eq : BinOp::Neq;
     expr = make_binary(op, std::move(expr), parse_rel());
   }
   return expr;
@@ -581,9 +648,8 @@ Expr Parser::parse_equality() {
 
 Expr Parser::parse_rel() {
   Expr expr = parse_shift();
-  while (check(TokenKind::OpLt) || check(TokenKind::OpGt) ||
-         check(TokenKind::OpLeq) || check(TokenKind::OpGeq)) {
-    BinOp op = BinOp::Lt;
+  for (;;) {
+    BinOp op;
     switch (peek().kind) {
     case TokenKind::OpLt:
       op = BinOp::Lt;
@@ -594,44 +660,60 @@ Expr Parser::parse_rel() {
     case TokenKind::OpLeq:
       op = BinOp::Leq;
       break;
-    default:
+    case TokenKind::OpGeq:
       op = BinOp::Geq;
       break;
+    default:
+      return expr;
     }
     advance();
     expr = make_binary(op, std::move(expr), parse_shift());
   }
-  return expr;
 }
 
 Expr Parser::parse_shift() {
   Expr expr = parse_add();
   while ((check(TokenKind::OpLShift) || check(TokenKind::OpRShift)) &&
          !compound_assign()) {
-    BinOp op = peek().kind == TokenKind::OpLShift ? BinOp::Shl : BinOp::Shr;
-    advance();
+    BinOp op = advance().kind == TokenKind::OpLShift ? BinOp::Shl : BinOp::Shr;
     expr = make_binary(op, std::move(expr), parse_add());
   }
   return expr;
+}
+
+bool Parser::reject_increment() {
+  TokenKind kind = peek().kind;
+  if ((kind != TokenKind::OpAdd && kind != TokenKind::OpSub) ||
+      peek(1).kind != kind || peek(1).space_before) {
+    return false;
+  }
+  set_error(kind == TokenKind::OpAdd ? "'++' is not supported; use '+= 1'"
+                                     : "'--' is not supported; use '-= 1'");
+  advance();
+  advance();
+  return true;
 }
 
 Expr Parser::parse_add() {
   Expr expr = parse_mul();
   while ((check(TokenKind::OpAdd) || check(TokenKind::OpSub)) &&
          !compound_assign()) {
-    BinOp op = peek().kind == TokenKind::OpAdd ? BinOp::Add : BinOp::Sub;
-    advance();
+    if (reject_increment()) {
+      return expr;
+    }
+    BinOp op = advance().kind == TokenKind::OpAdd ? BinOp::Add : BinOp::Sub;
     expr = make_binary(op, std::move(expr), parse_mul());
   }
   return expr;
 }
 
 Expr Parser::parse_mul() {
-  Expr expr = parse_unary();
-  while ((check(TokenKind::OpMul) || check(TokenKind::OpDiv) ||
-          check(TokenKind::OpMod)) &&
-         !compound_assign()) {
-    BinOp op = BinOp::Mul;
+  Expr expr = parse_as();
+  for (;;) {
+    if (compound_assign()) {
+      return expr;
+    }
+    BinOp op;
     switch (peek().kind) {
     case TokenKind::OpMul:
       op = BinOp::Mul;
@@ -639,60 +721,76 @@ Expr Parser::parse_mul() {
     case TokenKind::OpDiv:
       op = BinOp::Div;
       break;
-    default:
+    case TokenKind::OpMod:
       op = BinOp::Mod;
       break;
+    default:
+      return expr;
     }
     advance();
-    expr = make_binary(op, std::move(expr), parse_unary());
+    expr = make_binary(op, std::move(expr), parse_as());
   }
-  return expr;
-}
-
-Expr Parser::parse_unary() {
-  if (match(TokenKind::OpSub)) {
-    return make_unary(UnOp::Neg, parse_unary(), previous().location);
-  }
-  if (match(TokenKind::OpNot)) {
-    return make_unary(UnOp::Not, parse_unary(), previous().location);
-  }
-  if (match(TokenKind::OpTilde)) {
-    return make_unary(UnOp::Tilde, parse_unary(), previous().location);
-  }
-  if (match(TokenKind::OpBacktick)) {
-    return make_unary(UnOp::Backtick, parse_unary(), previous().location);
-  }
-  return parse_as();
 }
 
 Expr Parser::parse_as() {
-  Expr expr = parse_postfix();
+  Expr expr = parse_unary();
   while (check(TokenKind::Identifier) && peek().lexeme == "as") {
     advance();
-    Type type = parse_type();
     Expr cast;
     cast.location = expr.location;
-    cast.data =
-        Expr::As{std::make_unique<Expr>(std::move(expr)), std::move(type)};
+    TypeExpr type = parse_type();
+    cast.data = Expr::As{boxed(std::move(expr)), std::move(type)};
     expr = std::move(cast);
   }
   return expr;
 }
 
-bool Parser::can_juxtapose() const {
+Expr Parser::parse_unary() {
+  if (reject_increment()) {
+    return parse_unary();
+  }
+  UnOp op;
   switch (peek().kind) {
-  case TokenKind::Identifier:
-    return peek().lexeme != "as";
-  case TokenKind::IntLiteral:
-  case TokenKind::FloatLiteral:
-  case TokenKind::StringLiteral:
-  case TokenKind::KwTrue:
-  case TokenKind::KwFalse:
-  case TokenKind::KwNil:
-  case TokenKind::OpLParen:
-  case TokenKind::OpLSquare:
-  case TokenKind::KwMut:
+  case TokenKind::OpSub:
+    op = UnOp::Neg;
+    break;
+  case TokenKind::OpNot:
+    op = UnOp::Not;
+    break;
+  case TokenKind::OpTilde:
+    op = UnOp::BitNot;
+    break;
+  case TokenKind::OpBacktick:
+    op = UnOp::Backtick;
+    break;
+  case TokenKind::OpAmp:
+    op = UnOp::AddressOf;
+    break;
+  case TokenKind::OpMul:
+    op = UnOp::Deref;
+    break;
+  default:
+    return parse_postfix();
+  }
+  SourceLocation location = advance().location;
+  return make_unary(op, parse_unary(), location);
+}
+
+bool Parser::can_juxtapose() const {
+  const Token &token = peek();
+  if (is_literal(token.kind)) {
     return true;
+  }
+  switch (token.kind) {
+  case TokenKind::Identifier:
+    return token.lexeme != "as";
+  case TokenKind::OpLParen:
+    return token.space_before;
+  case TokenKind::KwMut:
+  case TokenKind::KwNew:
+    return true;
+  case TokenKind::KwFun:
+    return peek(1).kind == TokenKind::OpLParen;
   default:
     return false;
   }
@@ -710,9 +808,10 @@ Expr Parser::parse_postfix() {
   Expr call;
   call.location = expr.location;
   call.data = Expr::Call{
-      std::make_unique<Expr>(std::move(expr)),
-      std::move(args),
-      true,
+      .callee = boxed(std::move(expr)),
+      .args = std::move(args),
+      .juxtaposition = true,
+      .builtin = std::nullopt,
   };
   return call;
 }
@@ -720,38 +819,44 @@ Expr Parser::parse_postfix() {
 Expr Parser::parse_postfix_core() {
   Expr expr = parse_primary();
   for (;;) {
+    SourceLocation location = expr.location;
     if (match(TokenKind::OpPeriod)) {
       if (!check(TokenKind::Identifier)) {
-        set_error("expected identifier after '.'");
-        break;
+        set_error("expected field name after '.'");
+        return expr;
       }
       Expr field;
-      field.location = expr.location;
-      field.data = Expr::Field{std::make_unique<Expr>(std::move(expr)),
-                               advance().lexeme};
+      field.location = location;
+      field.data = Expr::Field{
+          .base = boxed(std::move(expr)),
+          .name = advance().lexeme,
+      };
       expr = std::move(field);
     } else if (match(TokenKind::OpLSquare)) {
       Expr index;
-      index.location = expr.location;
-      index.data = Expr::Index{std::make_unique<Expr>(std::move(expr)),
-                               std::make_unique<Expr>(parse_expr())};
+      index.location = location;
+      Expr subscript = parse_expr();
+      index.data =
+          Expr::Index{boxed(std::move(expr)), boxed(std::move(subscript))};
       expect(TokenKind::OpRSquare, "']'");
       expr = std::move(index);
-    } else if (match(TokenKind::OpLParen)) {
+    } else if (check(TokenKind::OpLParen) && !peek().space_before) {
+      advance();
       Expr call;
-      call.location = expr.location;
+      call.location = location;
+      std::vector<Expr> args = parse_arg_list();
       call.data = Expr::Call{
-          std::make_unique<Expr>(std::move(expr)),
-          parse_arg_list(),
-          false,
+          .callee = boxed(std::move(expr)),
+          .args = std::move(args),
+          .juxtaposition = false,
+          .builtin = std::nullopt,
       };
       expect(TokenKind::OpRParen, "')'");
       expr = std::move(call);
     } else {
-      break;
+      return expr;
     }
   }
-  return expr;
 }
 
 std::vector<Expr> Parser::parse_arg_list() {
@@ -759,70 +864,108 @@ std::vector<Expr> Parser::parse_arg_list() {
   if (check(TokenKind::OpRParen)) {
     return args;
   }
-  args.push_back(parse_expr());
-  while (match(TokenKind::OpComma)) {
+  do {
     args.push_back(parse_expr());
-  }
+  } while (match(TokenKind::OpComma));
   return args;
 }
 
-std::vector<Expr> Parser::parse_comma_exprs() {
+std::vector<Expr> Parser::parse_comma_exprs(TokenKind close) {
   std::vector<Expr> exprs;
-  if (check(TokenKind::OpRCurl) || check(TokenKind::OpRSquare)) {
-    return exprs;
-  }
-  exprs.push_back(parse_expr());
-  while (match(TokenKind::OpComma)) {
-    if (check(TokenKind::OpRCurl) || check(TokenKind::OpRSquare)) {
+  while (!check(close) && !is_at_end()) {
+    exprs.push_back(parse_expr());
+    if (!match(TokenKind::OpComma)) {
       break;
     }
-    exprs.push_back(parse_expr());
   }
   return exprs;
 }
 
 Expr Parser::parse_primary() {
-  if (check(TokenKind::Identifier) || check(TokenKind::IntLiteral) ||
-      check(TokenKind::FloatLiteral) || check(TokenKind::StringLiteral) ||
-      check(TokenKind::KwTrue) || check(TokenKind::KwFalse) ||
-      check(TokenKind::KwNil)) {
-    return make_literal(advance());
-  }
-  if (match(TokenKind::OpLParen)) {
-    Expr expr = parse_expr();
-    expect(TokenKind::OpRParen, "')'");
+  Expr expr;
+  expr.location = peek().location;
+
+  if (is_literal(peek().kind)) {
+    Expr::Literal literal;
+    literal.token = advance();
+    expr.data = std::move(literal);
     return expr;
   }
+  if (check(TokenKind::Identifier)) {
+    Expr::Name name;
+    name.name = advance().lexeme;
+    expr.data = std::move(name);
+    return expr;
+  }
+  if (match(TokenKind::OpLParen)) {
+    Expr inner = parse_expr();
+    expect(TokenKind::OpRParen, "')'");
+    return inner;
+  }
   if (match(TokenKind::OpLSquare)) {
-    Expr expr;
-    expr.location = previous().location;
-    expr.data = Expr::ArrayLit{parse_comma_exprs()};
+    expr.data = Expr::ArrayLit{parse_comma_exprs(TokenKind::OpRSquare)};
     expect(TokenKind::OpRSquare, "']'");
     return expr;
   }
   if (match(TokenKind::KwMut)) {
-    Expr expr;
-    expr.location = previous().location;
     Expr::StructLit lit;
     if (!check(TokenKind::Identifier)) {
-      set_error("expected identifier after mut");
-    } else {
-      lit.name = advance().lexeme;
+      set_error("expected struct name after 'mut'");
+      return expr;
     }
-    expect(TokenKind::OpLCurl, "'{'");
-    lit.fields = parse_comma_exprs();
-    expect(TokenKind::OpRCurl, "'}'");
+    lit.name = advance().lexeme;
+    if (expect(TokenKind::OpLCurl, "'{'")) {
+      lit.fields = parse_comma_exprs(TokenKind::OpRCurl);
+      expect(TokenKind::OpRCurl, "'}'");
+    }
     expr.data = std::move(lit);
     return expr;
   }
+  if (check(TokenKind::KwNew)) {
+    return parse_new();
+  }
+  if (check(TokenKind::KwFun)) {
+    return parse_lambda();
+  }
   set_error("expected expression");
-  return make_literal(peek());
+  return expr;
 }
 
-void print_parse_errors(const std::vector<ParseError> &errors) {
-  for (const auto &error : errors) {
-    std::cerr << colours::kRed << error.format() << colours::kReset << "\n";
+Expr Parser::parse_new() {
+  Expr expr;
+  expr.location = advance().location;
+  Expr::New node;
+  if (match(TokenKind::OpLSquare)) {
+    node.type = parse_type();
+    if (expect(TokenKind::OpSemicolon, "';'")) {
+      node.count = boxed(parse_expr());
+      expect(TokenKind::OpRSquare, "']'");
+    }
+    expr.data = std::move(node);
+    return expr;
   }
+  node.type = parse_type();
+  if (match(TokenKind::OpLCurl)) {
+    node.has_fields = true;
+    node.fields = parse_comma_exprs(TokenKind::OpRCurl);
+    expect(TokenKind::OpRCurl, "'}'");
+  }
+  expr.data = std::move(node);
+  return expr;
+}
+
+Expr Parser::parse_lambda() {
+  Expr expr;
+  expr.location = peek().location;
+  auto fun = std::make_unique<FunDecl>();
+  fun->location = advance().location;
+  parse_params(*fun);
+  if (match(TokenKind::OpArrow)) {
+    fun->return_type = parse_type();
+  }
+  fun->body = parse_block();
+  expr.data = Expr::Lambda{std::move(fun)};
+  return expr;
 }
 
 } // namespace xiaoyu

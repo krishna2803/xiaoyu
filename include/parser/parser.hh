@@ -1,7 +1,10 @@
+// recursive descent parser, roughly one method per grammar rule
+
 #pragma once
 
 #include "lexer/token.hh"
 #include "parser/ast.hh"
+#include "utils/diagnostic.hh"
 
 #include <optional>
 #include <string>
@@ -10,17 +13,9 @@
 
 namespace xiaoyu {
 
-struct ParseError {
-  std::string filename;
-  SourceLocation location;
-  std::string message;
-
-  std::string format() const;
-};
-
 struct ParseResult {
   Program program;
-  std::vector<ParseError> errors;
+  std::vector<Diagnostic> errors;
 };
 
 class Parser {
@@ -32,23 +27,25 @@ public:
 private:
   bool is_at_end() const;
   const Token &peek(std::size_t ahead = 0) const;
-  const Token &previous() const;
   Token advance();
   bool check(TokenKind kind) const;
   bool match(TokenKind kind);
   bool expect(TokenKind kind, std::string_view what);
+  bool at_item_start() const;
 
   void set_error(std::string message);
+  void end_statement();
   void synchronize_item();
   void synchronize_stmt();
 
-  Item parse_item();
+  std::optional<Item> parse_item();
   Import parse_import();
   StructDecl parse_struct();
   EnumDecl parse_enum();
   FunDecl parse_fun();
+  void parse_params(FunDecl &fun);
   Param parse_param();
-  Type parse_type();
+  TypeExpr parse_type();
   Block parse_block();
   Stmt parse_block_item();
   Stmt parse_let();
@@ -57,6 +54,7 @@ private:
   Stmt parse_loop();
   Stmt parse_match();
   Stmt parse_return();
+  Stmt parse_free();
 
   Expr parse_expr();
   Expr parse_assign();
@@ -71,25 +69,26 @@ private:
   Expr parse_shift();
   Expr parse_add();
   Expr parse_mul();
-  Expr parse_unary();
   Expr parse_as();
+  Expr parse_unary();
   Expr parse_postfix();
   Expr parse_postfix_core();
   Expr parse_primary();
+  Expr parse_new();
+  Expr parse_lambda();
   std::vector<Expr> parse_arg_list();
-  std::vector<Expr> parse_comma_exprs();
+  std::vector<Expr> parse_comma_exprs(TokenKind close);
 
   bool can_juxtapose() const;
+  bool reject_increment();
   std::optional<BinOp> compound_assign() const;
 
   const std::vector<Token> *tokens_ = nullptr;
   std::string filename_;
   std::size_t current_ = 0;
   Token eof_{};
-  Token previous_{};
-  std::vector<ParseError> errors_;
+  bool panic_ = false;
+  std::vector<Diagnostic> errors_;
 };
-
-void print_parse_errors(const std::vector<ParseError> &errors);
 
 } // namespace xiaoyu

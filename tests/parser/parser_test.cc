@@ -65,10 +65,10 @@ TEST(Parser, FunParamsAndReturn) {
   const auto &fun = only_fun(parsed);
   EXPECT_TRUE(fun.has_parens);
   ASSERT_EQ(fun.params.size(), 2);
-  EXPECT_EQ(fun.params[0].name, "a");
-  EXPECT_EQ(fun.params[1].name, "b");
+  EXPECT_EQ(fun.params[0].var.name, "a");
+  EXPECT_EQ(fun.params[1].var.name, "b");
   ASSERT_TRUE(fun.return_type.has_value());
-  EXPECT_EQ(fun.return_type->kind, xiaoyu::Type::Kind::Primitive);
+  EXPECT_EQ(fun.return_type->kind, xiaoyu::TypeExpr::Kind::Primitive);
   EXPECT_EQ(fun.return_type->primitive, TokenKind::KwI32);
 }
 
@@ -142,7 +142,90 @@ TEST(Parser, CompoundAssignIsAssignNotAdd) {
   EXPECT_EQ(assign->op, BinOp::AddAssign);
 }
 
+TEST(Parser, SpaceBeforeParenStartsAJuxtapositionArgument) {
+  auto parsed = parse_ok("fun main { cwrite \"sum \" (1 + 2); }\n");
+  const auto &fun = only_fun(parsed);
+  const auto *expr_stmt = std::get_if<Stmt::ExprStmt>(&fun.body.items[0].data);
+  ASSERT_NE(expr_stmt, nullptr);
+  const auto *call = std::get_if<Expr::Call>(&expr_stmt->expr.data);
+  ASSERT_NE(call, nullptr);
+  EXPECT_TRUE(call->juxtaposition);
+  ASSERT_EQ(call->args.size(), 2);
+  EXPECT_NE(std::get_if<Expr::Binary>(&call->args[1].data), nullptr);
+}
+
+TEST(Parser, AsBindsTighterThanArithmeticButLooserThanUnary) {
+  auto parsed = parse_ok("fun main { let x = -a as i64 + 1; }\n");
+  const auto &init = let_init(only_fun(parsed).body.items[0]);
+  const auto *add = std::get_if<Expr::Binary>(&init.data);
+  ASSERT_NE(add, nullptr);
+  const auto *cast = std::get_if<Expr::As>(&add->left->data);
+  ASSERT_NE(cast, nullptr);
+  EXPECT_NE(std::get_if<Expr::Unary>(&cast->operand->data), nullptr);
+}
+
+TEST(Parser, ReferencesAndDereferences) {
+  auto parsed = parse_ok("fun main { *p = &x; }\n");
+  const auto &fun = only_fun(parsed);
+  const auto &assign = std::get<Expr::Binary>(
+      std::get<Stmt::ExprStmt>(fun.body.items[0].data).expr.data);
+  EXPECT_EQ(std::get<Expr::Unary>(assign.left->data).op, xiaoyu::UnOp::Deref);
+  EXPECT_EQ(std::get<Expr::Unary>(assign.right->data).op,
+            xiaoyu::UnOp::AddressOf);
+}
+
+TEST(Parser, LambdaAndFunctionType) {
+  auto parsed = parse_ok(
+      "fun main { let f: fun(i32) -> i32 = fun (x: i32) -> i32 { return x; }; }"
+      "\n");
+  const auto &let = std::get<Stmt::Let>(only_fun(parsed).body.items[0].data);
+  ASSERT_TRUE(let.type.has_value());
+  EXPECT_EQ(let.type->kind, xiaoyu::TypeExpr::Kind::Fun);
+  const auto *lambda = std::get_if<Expr::Lambda>(&let.init->data);
+  ASSERT_NE(lambda, nullptr);
+  EXPECT_EQ(lambda->fun->params.size(), 1);
+}
+
+TEST(Parser, NewAndFree) {
+  auto parsed = parse_ok("fun main { let p = new [i32; n]; free p; }\n");
+  const auto &fun = only_fun(parsed);
+  const auto &let = std::get<Stmt::Let>(fun.body.items[0].data);
+  const auto *node = std::get_if<Expr::New>(&let.init->data);
+  ASSERT_NE(node, nullptr);
+  EXPECT_NE(node->count, nullptr);
+  EXPECT_NE(std::get_if<Stmt::Free>(&fun.body.items[1].data), nullptr);
+}
+
 TEST(Parser, ReportsSyntaxError) {
   auto parsed = parse_source("fun main { let x = ; }\n");
   EXPECT_FALSE(parsed.errors.empty());
+}
+
+TEST(Parser, ReportsOneErrorPerMistake) {
+  auto parsed = parse_source("fun main { let x = ; }\n");
+  EXPECT_EQ(parsed.errors.size(), 1u);
+}
+
+TEST(Parser, IncrementAndDecrementAreRejected) {
+  auto parsed =
+      parse_source("fun main { x++; let y = --x; x--; let z = x - -1; }\n");
+  ASSERT_EQ(parsed.errors.size(), 3u);
+  EXPECT_NE(parsed.errors[0].message.find("'++'"), std::string::npos);
+  EXPECT_NE(parsed.errors[1].message.find("'--'"), std::string::npos);
+  EXPECT_NE(parsed.errors[2].message.find("'--'"), std::string::npos);
+}
+
+TEST(Parser, CharLiteralMatchPatterns) {
+  auto parsed = parse_ok("fun main { match c { 'a' { } _ { } } }\n");
+  const auto &match =
+      std::get<Stmt::Match>(only_fun(parsed).body.items[0].data);
+  ASSERT_EQ(match.arms.size(), 2u);
+  EXPECT_EQ(match.arms[0].pattern.kind, TokenKind::CharLiteral);
+}
+
+TEST(Parser, RecoversAndKeepsCheckingLaterFunctions) {
+  auto parsed = parse_source("fun a { let x = ; }\nfun b { let y = 1 }\n");
+  ASSERT_EQ(parsed.errors.size(), 2u);
+  EXPECT_EQ(parsed.errors[1].location.line, 2u);
+  EXPECT_EQ(parsed.program.items.size(), 2u);
 }

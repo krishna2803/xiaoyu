@@ -48,7 +48,7 @@ int main(int argc, char **argv) {
   xiaoyu::Parser parser(lex.tokens, path);
   xiaoyu::ParseResult parsed = parser.parse();
   if (!parsed.errors.empty()) {
-    xiaoyu::print_parse_errors(parsed.errors);
+    xiaoyu::print_diagnostics(parsed.errors);
     return 1;
   }
 
