@@ -1,0 +1,6 @@
+fun area(s: shape) -> i32 {
+  return 0;
+}
+
+fun main {
+}

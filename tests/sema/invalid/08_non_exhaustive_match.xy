@@ -1,0 +1,9 @@
+enum color { red; green; blue }
+
+fun main {
+  let c = color.red;
+  match c {
+    red { cwriteln "red"; }
+    green { cwriteln "green"; }
+  }
+}

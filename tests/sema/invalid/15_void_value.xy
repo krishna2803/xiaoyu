@@ -1,0 +1,6 @@
+fun nothing() {
+}
+
+fun main {
+  let x = nothing();
+}

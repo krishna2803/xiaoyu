@@ -1,0 +1,4 @@
+fun main {
+  let x = 4;
+  let y = x(2);
+}
