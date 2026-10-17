@@ -1,0 +1,7 @@
+inner 2
+innermost 12
+outer 1
+shadowed 10
+total 6
+shadowed by a string
+6

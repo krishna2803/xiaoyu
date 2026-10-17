@@ -1,0 +1,11 @@
+// Console output through the bare builtins and through the io module.
+
+import io;
+
+fun main {
+  cwriteln "hello, xiaoyu";
+  io.cwriteln "100% from io.cwriteln";
+  cwrite "no newline, ";
+  cwriteln "then one";
+  cwriteln();
+}

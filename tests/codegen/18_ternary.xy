@@ -1,0 +1,25 @@
+// The conditional operator, including nesting and typed contexts.
+
+fun abs(n: i32) -> i32 {
+  return n < 0 ? -n : n;
+}
+
+fun bucket(n: i32) -> ref byte {
+  return n < 10 ? "small" : n < 100 ? "medium" : "large";
+}
+
+fun main {
+  cwriteln abs(-12) " " abs(5);
+  cwriteln bucket(3) " " bucket(42) " " bucket(512);
+
+  let x = 4;
+  let parity = x % 2 == 0 ? "even" : "odd";
+  cwriteln x " is " parity;
+
+  let scale: f64 = x > 3 ? 1.5 : 0.5;
+  cwriteln scale;
+
+  let mut count = 0;
+  count += x > 0 ? 10 : 20;
+  cwriteln count;
+}

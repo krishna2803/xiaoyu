@@ -1,0 +1,20 @@
+// Comparisons and short-circuiting logical operators.
+
+fun noisy(label: ref byte, value: bool) -> bool {
+  cwrite label " ";
+  return value;
+}
+
+fun main {
+  let a = 3;
+  let b = 7;
+  cwriteln (a < b) " " (a > b) " " (a <= 3) " " (b >= 8) " " (a == 3) " " (a != 3);
+  cwriteln (true && false) " " (true || false) " " (!true) " " (!(a > b));
+
+  cwriteln (noisy("left", false) && noisy("right", true));
+  cwriteln (noisy("left", true) || noisy("right", false));
+  cwriteln (noisy("left", true) && noisy("right", true));
+
+  let x: f64 = 0.5;
+  cwriteln (x < 1.0 && x > 0.0);
+}

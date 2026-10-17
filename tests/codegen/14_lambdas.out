@@ -1,0 +1,9 @@
+square(7) = 49
+apply 25
+twice 16
+pick(true)(3, 4) = 7
+pick(false)(3, 4) = 12
+lambda without result
+9 -7
+negate 4 -> -4
+nested 20

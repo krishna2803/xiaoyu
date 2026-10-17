@@ -1,0 +1,45 @@
+// Integer arrays: literals, indexing, nesting, copies and passing by reference.
+
+fun sum(values: ref i32, count: i32) -> i32 {
+  let mut total = 0;
+  let mut i = 0;
+  loop until i == count {
+    total += values[i];
+    i += 1;
+  }
+  return total;
+}
+
+fun fill_squares(out: ref [i32; 5]) {
+  let mut i = 0;
+  loop until i == 5 {
+    out[i] = i * i;
+    i += 1;
+  }
+}
+
+fun main {
+  let mut primes = [2, 3, 5, 7, 11];
+  cwriteln "first " primes[0] " last " primes[4];
+  primes[2] = 13;
+  cwriteln "sum " sum(&primes, 5);
+
+  let mut squares: [i32; 5];
+  fill_squares(&squares);
+  let mut i = 0;
+  loop until i == 5 {
+    cwrite squares[i] " ";
+    i += 1;
+  }
+  cwriteln();
+
+  let matrix: [[i32; 3]; 2] = [[1, 2, 3], [4, 5, 6]];
+  cwriteln "matrix[1][2] = " matrix[1][2];
+
+  let copy = primes;
+  primes[0] = 100;
+  cwriteln "copy keeps " copy[0] ", original " primes[0];
+
+  let longs: [i64] = [10'000'000'000, 20'000'000'000];
+  cwriteln (longs[0] + longs[1]);
+}

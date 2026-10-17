@@ -1,0 +1,52 @@
+// Sorting and searching an array through references.
+
+fun sort(values: ref i32, count: i32) {
+  let mut swapped = true;
+  loop until !swapped {
+    swapped = false;
+    let mut i = 1;
+    loop until i == count {
+      if values[i - 1] > values[i] {
+        let t = values[i];
+        values[i] = values[i - 1];
+        values[i - 1] = t;
+        swapped = true;
+      }
+      i += 1;
+    }
+  }
+}
+
+fun print(values: ref i32, count: i32) {
+  let mut i = 0;
+  loop until i == count {
+    cwrite values[i] " ";
+    i += 1;
+  }
+  cwriteln();
+}
+
+fun binary_search(values: ref i32, count: i32, target: i32) -> i32 {
+  let mut lo = 0;
+  let mut hi = count - 1;
+  loop until lo > hi {
+    let mid = (lo + hi) / 2;
+    if values[mid] == target {
+      return mid;
+    } elif values[mid] < target {
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return -1;
+}
+
+fun main {
+  let mut data = [29, 3, 17, -4, 88, 0, 42, 11];
+  print(&data, 8);
+  sort(&data, 8);
+  print(&data, 8);
+  cwriteln "index of 42: " binary_search(&data, 8, 42);
+  cwriteln "index of 5: " binary_search(&data, 8, 5);
+}

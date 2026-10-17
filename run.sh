@@ -5,55 +5,92 @@ set -e
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 cd "$ROOT"
 
+BUILD_DIR="${BUILD_DIR:-build}"
+
+expect_success() {
+  flag="$1"
+  dir="$2"
+  echo "== $dir: expecting success =="
+  for f in "$dir"/*.xy; do
+    echo "--- $f ---"
+    if ! "$EXE" $flag "$f"; then
+      echo "FAILED: expected success for $f"
+      STATUS=1
+    fi
+    echo
+  done
+}
+
+expect_failure() {
+  flag="$1"
+  dir="$2"
+  echo "== $dir: expecting errors =="
+  for f in "$dir"/*.xy; do
+    echo "--- $f ---"
+    if "$EXE" $flag "$f"; then
+      echo "FAILED: expected an error for $f"
+      STATUS=1
+    else
+      echo "(failed as expected)"
+    fi
+    echo
+  done
+}
+
+find_lli() {
+  if command -v lli >/dev/null 2>&1; then
+    command -v lli
+  elif command -v llvm-config >/dev/null 2>&1 &&
+    [ -x "$(llvm-config --bindir)/lli" ]; then
+    echo "$(llvm-config --bindir)/lli"
+  fi
+}
+
+run_codegen_tests() {
+  ir_dir="$BUILD_DIR/ir"
+  mkdir -p "$ir_dir"
+  lli="$(find_lli)"
+  echo "== tests/codegen: generating LLVM IR into $ir_dir =="
+  if [ -z "$lli" ]; then
+    echo "(lli not found: programs are compiled but not run)"
+  fi
+  for f in tests/codegen/*.xy; do
+    name="$(basename "$f" .xy)"
+    ir="$ir_dir/$name.ll"
+    echo "--- $f -> $ir ---"
+    if ! "$EXE" -o "$ir" "$f"; then
+      echo "FAILED: could not generate IR for $f"
+      STATUS=1
+      continue
+    fi
+    if [ -z "$lli" ]; then
+      continue
+    fi
+    input="tests/codegen/$name.in"
+    if [ ! -f "$input" ]; then
+      input=/dev/null
+    fi
+    if "$lli" "$ir" <"$input" >"$ir_dir/$name.actual" &&
+      cmp -s "$ir_dir/$name.actual" "tests/codegen/$name.out"; then
+      echo "output matches $name.out"
+    else
+      echo "FAILED: output differs from $name.out"
+      diff "tests/codegen/$name.out" "$ir_dir/$name.actual" || true
+      STATUS=1
+    fi
+  done
+}
+
 run_file_tests() {
-  exe="$1"
-  status=0
-
-  echo "lexer valid"
-  for f in tests/lexer/valid/*.xy; do
-    echo "--- $f ---"
-    if ! "$exe" --lex "$f"; then
-      echo "FAILED: expected success for $f"
-      status=1
-    fi
-    echo
-  done
-
-  echo "lexer invalid"
-  for f in tests/lexer/invalid/*.xy; do
-    echo "--- $f ---"
-    if "$exe" --lex "$f"; then
-      echo "FAILED: expected lex error for $f"
-      status=1
-    else
-      echo "(exited with error as expected)"
-    fi
-    echo
-  done
-
-  echo "parser valid"
-  for f in tests/parser/valid/*.xy; do
-    echo "--- $f ---"
-    if ! "$exe" "$f"; then
-      echo "FAILED: expected success for $f"
-      status=1
-    fi
-    echo
-  done
-
-  echo "parser invalid"
-  for f in tests/parser/invalid/*.xy; do
-    echo "--- $f ---"
-    if "$exe" "$f"; then
-      echo "FAILED: expected parse error for $f"
-      status=1
-    else
-      echo "(exited with error as expected)"
-    fi
-    echo
-  done
-
-  return "$status"
+  EXE="$1"
+  STATUS=0
+  expect_success --lex tests/lexer/valid
+  expect_failure --lex tests/lexer/invalid
+  expect_success --parse tests/parser/valid
+  expect_failure --parse tests/parser/invalid
+  expect_failure "-o /dev/null" tests/sema/invalid
+  run_codegen_tests
+  return "$STATUS"
 }
 
 ensure_submodules() {
@@ -70,6 +107,16 @@ ensure_submodules() {
   git submodule update --init --recursive
 }
 
+use_homebrew_llvm() {
+  if [ "$(uname -s)" = Darwin ] && command -v brew >/dev/null 2>&1; then
+    prefix="$(brew --prefix llvm 2>/dev/null || true)"
+    if [ -n "$prefix" ] && [ -d "$prefix/bin" ]; then
+      PATH="$prefix/bin:$PATH"
+      export PATH
+    fi
+  fi
+}
+
 have_compiler() {
   command -v clang++ >/dev/null 2>&1 ||
     command -v g++ >/dev/null 2>&1 ||
@@ -79,6 +126,7 @@ have_compiler() {
 have_deps() {
   command -v cmake >/dev/null 2>&1 &&
     have_compiler &&
+    command -v llvm-config >/dev/null 2>&1 &&
     { command -v ninja >/dev/null 2>&1 || command -v make >/dev/null 2>&1; }
 }
 
@@ -95,18 +143,19 @@ install_deps() {
   Linux)
     if command -v apt-get >/dev/null 2>&1; then
       sudo apt-get update
-      sudo apt-get install -y build-essential cmake ninja-build clang
+      sudo apt-get install -y build-essential cmake ninja-build clang llvm-dev llvm
     elif command -v pacman >/dev/null 2>&1; then
-      sudo pacman -S --needed --noconfirm base-devel cmake ninja clang
+      sudo pacman -S --needed --noconfirm base-devel cmake ninja clang llvm
     else
       echo "error: unknown Linux package manager." >&2
-      echo "install cmake, ninja, and a C++23 compiler" >&2
+      echo "install cmake, ninja, LLVM 18+, and a C++23 compiler" >&2
       exit 1
     fi
     ;;
   Darwin)
     if command -v brew >/dev/null 2>&1; then
-      brew install cmake ninja
+      brew install cmake ninja llvm
+      use_homebrew_llvm
     else
       echo "error: Homebrew not found." >&2
       exit 1
@@ -114,11 +163,13 @@ install_deps() {
     ;;
   *)
     echo "error: unsupported OS '$os'." >&2
-    echo "install cmake, ninja, and a C++23 compiler" >&2
+    echo "install cmake, ninja, LLVM 18+, and a C++23 compiler" >&2
     exit 1
     ;;
   esac
 }
+
+use_homebrew_llvm
 
 if [ "$#" -ge 1 ]; then
   run_file_tests "$1"
@@ -169,7 +220,6 @@ else
   GENERATOR="Unix Makefiles"
 fi
 
-BUILD_DIR="${BUILD_DIR:-build}"
 BUILD_TYPE="${BUILD_TYPE:-Debug}"
 SANITIZE="${SANITIZE:--fsanitize=address,undefined -fno-omit-frame-pointer}"
 
@@ -182,6 +232,7 @@ cmake -G "$GENERATOR" -S . -B "$BUILD_DIR" \
   -DCMAKE_C_FLAGS="$SANITIZE" \
   -DCMAKE_CXX_FLAGS="$SANITIZE" \
   -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" \
+  -DLLVM_DIR="$(llvm-config --cmakedir)" \
   -DXIAOYU_COLOURS="${XIAOYU_COLOURS:-no}"
 
 cmake --build "$BUILD_DIR"

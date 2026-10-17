@@ -1,0 +1,65 @@
+// Direct and mutual recursion.
+
+fun factorial(n: u64) -> u64 {
+  if n <= 1 {
+    return 1;
+  }
+  return n * factorial(n - 1);
+}
+
+fun fib(n: i32) -> i32 {
+  return n < 2 ? n : fib(n - 1) + fib(n - 2);
+}
+
+fun gcd(a: i32, b: i32) -> i32 {
+  if b == 0 {
+    return a;
+  }
+  return gcd(b, a % b);
+}
+
+fun is_even(n: i32) -> bool {
+  if n == 0 {
+    return true;
+  }
+  return is_odd(n - 1);
+}
+
+fun is_odd(n: i32) -> bool {
+  if n == 0 {
+    return false;
+  }
+  return is_even(n - 1);
+}
+
+fun power(base: i64, exp: i32) -> i64 {
+  if exp == 0 {
+    return 1;
+  }
+  let half = power(base, exp / 2);
+  if exp % 2 == 0 {
+    return half * half;
+  }
+  return half * half * base;
+}
+
+fun hanoi(disks: i32) -> i32 {
+  if disks == 0 {
+    return 0;
+  }
+  return 2 * hanoi(disks - 1) + 1;
+}
+
+fun main {
+  cwriteln "20! = " factorial(20);
+  let mut i = 0;
+  loop until i == 10 {
+    cwrite fib(i) " ";
+    i += 1;
+  }
+  cwriteln();
+  cwriteln "gcd " gcd(84, 36);
+  cwriteln is_even(10) " " is_odd(7) " " is_even(3);
+  cwriteln "2^40 = " power(2, 40);
+  cwriteln "hanoi(10) = " hanoi(10);
+}

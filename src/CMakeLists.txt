@@ -1,4 +1,6 @@
-file(GLOB_RECURSE XIAOYU_LIB_SOURCES CONFIGURE_DEPENDS
+set(XIAOYU_WARNINGS -Wall -Wextra -Wpedantic)
+
+file(GLOB_RECURSE XIAOYU_CORE_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/utils/*.cc
   ${CMAKE_CURRENT_SOURCE_DIR}/lexer/*.cc
   ${CMAKE_CURRENT_SOURCE_DIR}/parser/*.cc
@@ -7,7 +9,7 @@ file(GLOB_RECURSE XIAOYU_LIB_SOURCES CONFIGURE_DEPENDS
 
 add_library(
   xiaoyu_core
-  ${XIAOYU_LIB_SOURCES}
+  ${XIAOYU_CORE_SOURCES}
 )
 
 target_link_libraries(
@@ -25,20 +27,73 @@ target_compile_features(
 target_compile_options(
   xiaoyu_core
   PRIVATE
-    -Wall
-    -Wextra
-    -Wpedantic
+    ${XIAOYU_WARNINGS}
 )
+
+file(GLOB_RECURSE XIAOYU_CODEGEN_SOURCES CONFIGURE_DEPENDS
+  ${CMAKE_CURRENT_SOURCE_DIR}/codegen/*.cc
+)
+
+add_library(
+  xiaoyu_codegen
+  ${XIAOYU_CODEGEN_SOURCES}
+)
+
+if(LLVM_LINK_LLVM_DYLIB)
+  set(XIAOYU_LLVM_LIBS LLVM)
+else()
+  llvm_map_components_to_libnames(
+    XIAOYU_LLVM_LIBS
+    core
+    support
+    target
+    targetparser
+    ${LLVM_TARGETS_TO_BUILD}
+  )
+endif()
+
+separate_arguments(XIAOYU_LLVM_DEFINITIONS NATIVE_COMMAND ${LLVM_DEFINITIONS})
+
+target_include_directories(
+  xiaoyu_codegen
+  SYSTEM PRIVATE
+    ${LLVM_INCLUDE_DIRS}
+)
+
+target_compile_definitions(
+  xiaoyu_codegen
+  PRIVATE
+    ${XIAOYU_LLVM_DEFINITIONS}
+)
+
+target_link_libraries(
+  xiaoyu_codegen
+  PUBLIC
+    xiaoyu_core
+  PRIVATE
+    ${XIAOYU_LLVM_LIBS}
+)
+
+target_compile_options(
+  xiaoyu_codegen
+  PRIVATE
+    ${XIAOYU_WARNINGS}
+)
+
+if(NOT LLVM_ENABLE_RTTI)
+  target_compile_options(xiaoyu_codegen PRIVATE -fno-rtti)
+endif()
 
 add_executable(
   xiaoyu
   main.cc
+  driver/driver.cc
 )
 
 target_link_libraries(
   xiaoyu
   PRIVATE
-    xiaoyu_core
+    xiaoyu_codegen
 )
 
 target_compile_features(
@@ -50,7 +105,5 @@ target_compile_features(
 target_compile_options(
   xiaoyu
   PRIVATE
-    -Wall
-    -Wextra
-    -Wpedantic
+    ${XIAOYU_WARNINGS}
 )

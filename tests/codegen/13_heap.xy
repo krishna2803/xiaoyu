@@ -1,0 +1,55 @@
+// Dynamic memory: a heap-allocated linked list, a heap array and a single cell.
+
+struct node {
+  value: i32;
+  next: opt ref node;
+}
+
+fun push(head: opt ref node, value: i32) -> ref node {
+  return new node { value, head };
+}
+
+fun print_list(head: opt ref node) {
+  let mut cursor = head;
+  loop until cursor == nil {
+    cwrite cursor.value " ";
+    cursor = cursor.next;
+  }
+  cwriteln();
+}
+
+fun free_list(head: opt ref node) {
+  let mut cursor = head;
+  loop until cursor == nil {
+    let next = cursor.next;
+    free cursor;
+    cursor = next;
+  }
+}
+
+fun main {
+  let mut list: opt ref node = nil;
+  let mut i = 1;
+  loop until i > 5 {
+    list = push(list, i * 10);
+    i += 1;
+  }
+  print_list(list);
+  free_list(list);
+
+  let n = 6;
+  let squares = new [i64; n];
+  let mut j = 0;
+  loop until j == n {
+    squares[j] = (j * j) as i64;
+    j += 1;
+  }
+  cwriteln "squares[5] = " squares[5];
+  free squares;
+
+  let single = new i32;
+  cwriteln "zeroed " (*single);
+  *single = 9;
+  cwriteln "set " (*single);
+  free single;
+}

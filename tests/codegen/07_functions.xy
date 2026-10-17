@@ -1,0 +1,39 @@
+// Calls with arguments, void functions, juxtaposition and declaration order.
+
+fun greet(name: ref byte, times: i32) {
+  let mut i = 0;
+  loop until i == times {
+    cwriteln "hi " name;
+    i += 1;
+  }
+}
+
+fun area(width: f64, height: f64) -> f64 {
+  return width * height;
+}
+
+fun max3(a: i32, b: i32, c: i32) -> i32 {
+  return max(max(a, b), c);
+}
+
+fun max(a: i32, b: i32) -> i32 {
+  return a > b ? a : b;
+}
+
+fun clamp(mut value: i32, low: i32, high: i32) -> i32 {
+  if value < low {
+    value = low;
+  }
+  if value > high {
+    value = high;
+  }
+  return value;
+}
+
+fun main {
+  greet "xiaoyu" 2;
+  greet("again", 1);
+  cwriteln area(2.5, 4.0);
+  cwriteln max3(3, 9, 4) " " (max3 1 2 3);
+  cwriteln clamp(-5, 0, 10) " " clamp(5, 0, 10) " " clamp(50, 0, 10);
+}

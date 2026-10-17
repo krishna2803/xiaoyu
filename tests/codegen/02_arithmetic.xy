@@ -1,0 +1,24 @@
+// Integer and float arithmetic, precedence and wrapping.
+
+fun main {
+  let a = 17;
+  let b = 5;
+  cwriteln (a + b) " " (a - b) " " (a * b) " " (a / b) " " (a % b);
+  cwriteln (-a / b) " " (-a % b);
+  cwriteln (2 + 3 * 4) " " ((2 + 3) * 4) " " (20 - 4 - 3) " " (64 / 4 / 2);
+
+  let big: u32 = 4'000'000'000;
+  cwriteln (big / 3) " " (big % 7);
+
+  let x: f64 = 7.5;
+  let y: f64 = 2.0;
+  cwriteln (x + y) " " (x - y) " " (x * y) " " (x / y) " " (x % y);
+
+  let wrap: u8 = 250;
+  cwriteln (wrap + 10);
+
+  let mut n: i64 = 1;
+  n *= 1'000'000'000;
+  n *= 1'000;
+  cwriteln n;
+}
