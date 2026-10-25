@@ -1,0 +1,48 @@
+// A growable stack: a struct that owns a heap array and reallocates it.
+
+struct stack {
+  items: ref i32;
+  count: i32;
+  capacity: i32;
+}
+
+fun make_stack(capacity: i32) -> stack {
+  return mut stack { new [i32; capacity], 0, capacity };
+}
+
+fun push(s: ref stack, value: i32) {
+  if s.count == s.capacity {
+    let bigger = new [i32; s.capacity * 2];
+    let mut i = 0;
+    loop until i == s.count {
+      bigger[i] = s.items[i];
+      i += 1;
+    }
+    free s.items;
+    s.items = bigger;
+    s.capacity *= 2;
+  }
+  s.items[s.count] = value;
+  s.count += 1;
+}
+
+fun pop(s: ref stack) -> i32 {
+  s.count -= 1;
+  return s.items[s.count];
+}
+
+fun main {
+  let mut s = make_stack(2);
+  let mut i = 1;
+  loop until i > 10 {
+    push(&s, i * i);
+    i += 1;
+  }
+  cwriteln "count " s.count " capacity " s.capacity;
+  cwrite "popped";
+  loop until s.count == 0 {
+    cwrite " " pop(&s);
+  }
+  cwriteln();
+  free s.items;
+}

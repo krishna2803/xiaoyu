@@ -1,4 +1,5 @@
 #include "lexer/lexer.hh"
+#include "lexer/literal.hh"
 #include "lexer/token.hh"
 
 #include <gtest/gtest.h>
@@ -21,7 +22,9 @@ static_assert(!keyword_kind("funny"));
 static_assert(!keyword_kind("i128"));
 static_assert(to_string(TokenKind::OpArrow) == "op arrow");
 static_assert(to_string(TokenKind::KwByte) == "byte");
-static_assert(kKeywords.size() == 33);
+static_assert(kKeywords.size() == 35);
+static_assert(keyword_kind("new") == TokenKind::KwNew);
+static_assert(keyword_kind("free") == TokenKind::KwFree);
 
 namespace {
 
@@ -46,7 +49,7 @@ void check_error(std::string_view source, std::string_view contains,
                  std::uint32_t line = 0, std::uint32_t column = 0) {
   auto result = Lexer(source, "test.xy").tokenize();
   ASSERT_FALSE(result.errors.empty()) << "expected a lex error";
-  const xiaoyu::LexError *match = nullptr;
+  const xiaoyu::Diagnostic *match = nullptr;
   for (const auto &error : result.errors) {
     if (error.format().find(std::string(contains)) != std::string::npos) {
       match = &error;
@@ -244,6 +247,54 @@ TEST(Lexer, Strings) {
                });
 }
 
+TEST(Lexer, CharLiterals) {
+  check_tokens(R"('A' 'z' ' ' '\n' '\'' '\\' '"' '\0')",
+               {
+                   {TokenKind::CharLiteral, "'A'"},
+                   {TokenKind::CharLiteral, "'z'"},
+                   {TokenKind::CharLiteral, "' '"},
+                   {TokenKind::CharLiteral, R"('\n')"},
+                   {TokenKind::CharLiteral, R"('\'')"},
+                   {TokenKind::CharLiteral, R"('\\')"},
+                   {TokenKind::CharLiteral, R"('"')"},
+                   {TokenKind::CharLiteral, R"('\0')"},
+               });
+}
+
+TEST(Lexer, DigitSeparatorIsNotACharLiteral) {
+  check_tokens("1'000 'a'", {
+                                {TokenKind::IntLiteral, "1'000"},
+                                {TokenKind::CharLiteral, "'a'"},
+                            });
+}
+
+TEST(Lexer, CharLiteralDecodes) {
+  EXPECT_EQ(xiaoyu::decode_char_literal("'A'"), 'A');
+  EXPECT_EQ(xiaoyu::decode_char_literal(R"('\n')"), '\n');
+  EXPECT_EQ(xiaoyu::decode_char_literal(R"('\'')"), '\'');
+  EXPECT_EQ(xiaoyu::decode_char_literal(R"('\0')"), 0);
+}
+
+TEST(Lexer, ErrorEmptyCharLiteral) {
+  check_error("''", "empty character literal", 1, 1);
+}
+
+TEST(Lexer, ErrorCharLiteralWithTwoCharacters) {
+  check_error("'ab'", "exactly one character", 1, 1);
+}
+
+TEST(Lexer, ErrorUnterminatedCharLiteral) {
+  check_error("'a\nb", "unterminated character literal", 1, 1);
+}
+
+TEST(Lexer, ErrorNonAsciiCharLiteral) {
+  check_error("'小'", "must be ASCII", 1, 1);
+}
+
+TEST(Lexer, ErrorUnknownEscapeInCharLiteral) {
+  check_error(R"('\q')", "unknown escape sequence '\\q'", 1, 2);
+}
+
 TEST(Lexer, CrlfIsOneNewline) {
   auto result = Lexer("let\r\nx", "test.xy").tokenize();
   ASSERT_TRUE(result.errors.empty());
@@ -348,6 +399,28 @@ TEST(Lexer, ErrorMissingExponentDigit) {
 
 TEST(Lexer, ErrorMissingSignedExponentDigit) {
   check_error("1e+", "expected exponent digit");
+}
+
+TEST(Lexer, ErrorNonAsciiCharacterIsReportedOnce) {
+  auto result = Lexer("let 小 = 1", "test.xy").tokenize();
+  ASSERT_EQ(result.errors.size(), 1u);
+  EXPECT_NE(result.errors[0].format().find("unrecognized character U+5C0F"),
+            std::string::npos);
+  ASSERT_EQ(result.tokens.size(), 3u);
+  EXPECT_EQ(result.tokens[1].kind, TokenKind::OpAssign);
+}
+
+TEST(Lexer, ErrorInvalidUtf8Byte) {
+  check_error("\x80", "invalid byte 0x80", 1, 1);
+}
+
+TEST(Lexer, RecordsWhitespaceBeforeTokens) {
+  auto result = Lexer("f(x) f (x)", "test.xy").tokenize();
+  ASSERT_TRUE(result.errors.empty());
+  ASSERT_EQ(result.tokens.size(), 8u);
+  EXPECT_FALSE(result.tokens[1].space_before);
+  EXPECT_TRUE(result.tokens[4].space_before);
+  EXPECT_TRUE(result.tokens[5].space_before);
 }
 
 TEST(Lexer, ReportsAllErrors) {

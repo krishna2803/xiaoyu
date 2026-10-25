@@ -1,0 +1,7 @@
+let letter = 'A';
+let quote = '\'';
+let newline = '\n';
+let backslash = '\\';
+let nul = '\0';
+let space = ' ';
+cwrite 'x' "y" '"';

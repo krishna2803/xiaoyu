@@ -1,0 +1,47 @@
+// Enums: variants, comparison, casts and exhaustive matching.
+
+enum color { red; green; blue }
+enum shape { circle; square; triangle; }
+
+fun describe(c: color) -> ref byte {
+  match c {
+    red { return "warm"; }
+    green { return "natural"; }
+    blue { return "cool"; }
+  }
+}
+
+fun sides(s: shape) -> i32 {
+  match s {
+    triangle { return 3; }
+    square { return 4; }
+    _ { return 0; }
+  }
+}
+
+fun next(c: color) -> color {
+  return ((c as i32 + 1) % 3) as color;
+}
+
+fun main {
+  let favourite = color.green;
+  cwriteln "favourite is " describe(favourite);
+  cwriteln "as number " favourite;
+  cwriteln (favourite == color.green) " " (favourite != color.red);
+
+  let mut c = color.red;
+  let mut i = 0;
+  loop until i == 4 {
+    cwrite describe(c) " ";
+    c = next(c);
+    i += 1;
+  }
+  cwriteln();
+
+  cwriteln sides(shape.triangle) " " sides(shape.square) " " sides(shape.circle);
+
+  match color.blue {
+    red { cwriteln "unexpected"; }
+    _ { cwriteln "default arm"; }
+  }
+}

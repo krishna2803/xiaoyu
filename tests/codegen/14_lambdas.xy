@@ -1,0 +1,46 @@
+// Lambdas as values, arguments, return values and array elements.
+
+fun apply(f: fun(i32) -> i32, value: i32) -> i32 {
+  return f(value);
+}
+
+fun compose_twice(f: fun(i32) -> i32, value: i32) -> i32 {
+  return f(f(value));
+}
+
+fun pick(add: bool) -> fun(i32, i32) -> i32 {
+  if add {
+    return fun (a: i32, b: i32) -> i32 { return a + b; };
+  }
+  return fun (a: i32, b: i32) -> i32 { return a * b; };
+}
+
+fun negate(x: i32) -> i32 {
+  return -x;
+}
+
+fun main {
+  let square = fun (x: i32) -> i32 { return x * x; };
+  cwriteln "square(7) = " square(7);
+  cwriteln "apply " apply(square, 5);
+  cwriteln "twice " compose_twice(fun (x: i32) -> i32 { return x + 3; }, 10);
+
+  let op = pick(true);
+  cwriteln "pick(true)(3, 4) = " op(3, 4);
+  cwriteln "pick(false)(3, 4) = " pick(false)(3, 4);
+
+  let hello = fun () { cwriteln "lambda without result"; };
+  hello();
+
+  let mut ops: [fun(i32) -> i32; 2];
+  ops[0] = square;
+  ops[1] = fun (x: i32) -> i32 { return x - 10; };
+  cwriteln ops[0](3) " " ops[1](3);
+
+  cwriteln "negate 4 -> " apply(negate, 4);
+
+  let maker = fun () -> fun(i32) -> i32 {
+    return fun (x: i32) -> i32 { return x * 10; };
+  };
+  cwriteln "nested " maker()(2);
+}

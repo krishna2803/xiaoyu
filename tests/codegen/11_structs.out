@@ -1,0 +1,8 @@
+p = (3, 4)
+p = (10, 5)
+moved = (8, 8)
+via call: 11
+area 42
+area 14 origin.x 0
+copy.origin.y 0
+0 5 8

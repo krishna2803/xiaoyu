@@ -1,0 +1,14 @@
+fun swap(a: ref i32, b: ref i32) {
+  let t = *a;
+  *a = *b;
+  *b = t;
+}
+
+fun main {
+  let mut x = 1;
+  let mut y = 2;
+  swap(&x, &y);
+  let p: opt ref i32 = &x;
+  let pp: ref opt ref i32 = &p;
+  **pp = 3;
+}

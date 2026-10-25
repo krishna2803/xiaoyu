@@ -1,0 +1,32 @@
+// Block scopes and shadowing.
+
+fun main {
+  let x = 1;
+  {
+    let x = 2;
+    cwriteln "inner " x;
+    {
+      let x = x + 10;
+      cwriteln "innermost " x;
+    }
+  }
+  cwriteln "outer " x;
+
+  let value = 5;
+  let value = value * 2;
+  cwriteln "shadowed " value;
+
+  let mut total = 0;
+  let mut i = 0;
+  loop until i == 3 {
+    let step = i + 1;
+    total += step;
+    i += 1;
+  }
+  cwriteln "total " total;
+  if total > 5 {
+    let total = "shadowed by a string";
+    cwriteln total;
+  }
+  cwriteln total;
+}

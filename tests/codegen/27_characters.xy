@@ -1,0 +1,40 @@
+// Character literals: bytes by default, any integer type when asked for,
+// usable in arithmetic, comparisons and match arms.
+
+fun is_vowel(c: byte) -> bool {
+  match c {
+    'a' { return true; }
+    'e' { return true; }
+    'i' { return true; }
+    'o' { return true; }
+    'u' { return true; }
+    _ { return false; }
+  }
+}
+
+fun main {
+  let letter = 'A';
+  cwriteln letter " " 'z' " " (letter as i32);
+
+  let gap: i32 = 'a' - 'A';
+  cwriteln "gap " gap;
+
+  let mut word: [byte; 8] = "xiaoyu";
+  let mut vowels = 0;
+  let mut i = 0;
+  loop until word[i] == '\0' {
+    if is_vowel(word[i]) {
+      vowels += 1;
+      word[i] = word[i] - 'a' + 'A';
+    }
+    i += 1;
+  }
+  cwriteln word " has " vowels " vowels";
+
+  let next = letter + 1;
+  cwriteln "after A comes " next;
+  cwriteln "quote " '\'' " backslash " '\\' " percent " '%';
+
+  let digit: u8 = '7' - '0';
+  cwriteln "digit " digit;
+}

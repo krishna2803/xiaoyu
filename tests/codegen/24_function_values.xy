@@ -1,0 +1,53 @@
+// Named functions used as values, callbacks and arrays of functions.
+
+fun add(a: i32, b: i32) -> i32 {
+  return a + b;
+}
+
+fun sub(a: i32, b: i32) -> i32 {
+  return a - b;
+}
+
+fun mul(a: i32, b: i32) -> i32 {
+  return a * b;
+}
+
+fun fold(values: ref i32, count: i32, start: i32,
+         step: fun(i32, i32) -> i32) -> i32 {
+  let mut acc = start;
+  let mut i = 0;
+  loop until i == count {
+    acc = step(acc, values[i]);
+    i += 1;
+  }
+  return acc;
+}
+
+fun for_each(values: ref i32, count: i32, visit: fun(ref i32)) {
+  let mut i = 0;
+  loop until i == count {
+    visit(&values[i]);
+    i += 1;
+  }
+}
+
+fun main {
+  let ops: [fun(i32, i32) -> i32; 3] = [add, sub, mul];
+  let mut i = 0;
+  loop until i == 3 {
+    cwrite ops[i](12, 4) " ";
+    i += 1;
+  }
+  cwriteln();
+
+  let mut numbers = [1, 2, 3, 4, 5];
+  cwriteln "sum " fold(&numbers, 5, 0, add) " product " fold(&numbers, 5, 1, mul);
+  for_each(&numbers, 5, fun (n: ref i32) { *n = *n * 10; });
+  cwriteln numbers[0] " " numbers[4];
+  cwriteln "max " fold(&numbers, 5, 0, fun (a: i32, b: i32) -> i32 {
+    return a > b ? a : b;
+  });
+
+  let chosen = add;
+  cwriteln "same function: " (chosen == add);
+}

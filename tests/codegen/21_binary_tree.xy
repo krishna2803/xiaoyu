@@ -1,0 +1,64 @@
+// A heap-allocated binary search tree built and torn down recursively.
+
+struct tree {
+  key: i32;
+  left: opt ref tree;
+  right: opt ref tree;
+}
+
+fun insert(root: opt ref tree, key: i32) -> ref tree {
+  if root == nil {
+    return new tree { key, nil, nil };
+  }
+  let node = root as ref tree;
+  if key < node.key {
+    node.left = insert(node.left, key);
+  } else {
+    node.right = insert(node.right, key);
+  }
+  return node;
+}
+
+fun in_order(root: opt ref tree) {
+  if root == nil {
+    return;
+  }
+  in_order(root.left);
+  cwrite root.key " ";
+  in_order(root.right);
+}
+
+fun height(root: opt ref tree) -> i32 {
+  if root == nil {
+    return 0;
+  }
+  let l = height(root.left);
+  let r = height(root.right);
+  return 1 + (l > r ? l : r);
+}
+
+fun sum(root: opt ref tree) -> i64 {
+  return root == nil ? 0 : root.key as i64 + sum(root.left) + sum(root.right);
+}
+
+fun destroy(root: opt ref tree) {
+  if root != nil {
+    destroy(root.left);
+    destroy(root.right);
+    free root;
+  }
+}
+
+fun main {
+  let keys = [50, 30, 70, 20, 40, 60, 80, 35];
+  let mut root: opt ref tree = nil;
+  let mut i = 0;
+  loop until i == 8 {
+    root = insert(root, keys[i]);
+    i += 1;
+  }
+  in_order(root);
+  cwriteln();
+  cwriteln "height " height(root) " sum " sum(root);
+  destroy(root);
+}

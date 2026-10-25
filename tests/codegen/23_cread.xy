@@ -1,0 +1,25 @@
+// Console input with cread, which reads into variables by their type.
+
+fun main {
+  let mut count: i32;
+  let mut total: i64;
+  cwrite "how many numbers? ";
+  cread count;
+  let mut i = 0;
+  loop until i == count {
+    let mut value: i64;
+    cread value;
+    total += value;
+    i += 1;
+  }
+  cwriteln "sum = " total;
+
+  let mut name: [byte; 32];
+  let mut grade: byte;
+  let mut score: f64;
+  let read = cread name grade score;
+  cwriteln "read " read " values: " name " got " grade " with " score;
+
+  let mut missing: i32;
+  cwriteln "at end of input: " (cread missing);
+}

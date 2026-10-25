@@ -1,0 +1,7 @@
+struct node {
+  value: i32;
+}
+
+fun main {
+  let p: ref node = nil;
+}

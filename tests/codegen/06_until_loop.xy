@@ -1,0 +1,45 @@
+// `loop until`, plain `loop`, break and continue.
+
+fun main {
+  let mut i = 0;
+  loop until i == 5 {
+    cwrite i " ";
+    i += 1;
+  }
+  cwriteln();
+
+  let mut sum = 0;
+  let mut n = 0;
+  loop until n > 100 {
+    n += 1;
+    if n % 2 == 0 {
+      continue;
+    }
+    sum += n;
+  }
+  cwriteln "odd sum " sum;
+
+  let mut count = 0;
+  loop {
+    count += 1;
+    if count == 3 {
+      break;
+    }
+  }
+  cwriteln "count " count;
+
+  loop until true {
+    cwriteln "never printed";
+  }
+
+  let mut row = 1;
+  loop until row > 3 {
+    let mut col = 1;
+    loop until col > row {
+      cwrite "*";
+      col += 1;
+    }
+    cwriteln();
+    row += 1;
+  }
+}

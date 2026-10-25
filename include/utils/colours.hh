@@ -1,3 +1,5 @@
+// ansi colours for errors (XIAOYU_COLOURS)
+
 #pragma once
 
 namespace xiaoyu {

@@ -1,15 +1,23 @@
+// the ast. sema writes types and resolved names back into these nodes so it
+// is not pure syntax anymore, might split that out later
+
 #pragma once
 
 #include "lexer/token.hh"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
-#include <utility>
+#include <string_view>
 #include <variant>
 #include <vector>
 
 namespace xiaoyu {
+
+struct Type;
+struct FunDecl;
+struct EnumDecl;
 
 enum class BinOp {
   Add,
@@ -43,21 +51,156 @@ enum class BinOp {
   ShrAssign,
 };
 
-enum class UnOp { Neg, Not, Tilde, Backtick };
+constexpr bool is_assignment(BinOp op) {
+  return op >= BinOp::Assign && op <= BinOp::ShrAssign;
+}
 
-struct Type {
+constexpr bool is_comparison(BinOp op) {
+  return op >= BinOp::Eq && op <= BinOp::Geq;
+}
+
+constexpr BinOp compound_base(BinOp op) {
+  switch (op) {
+  case BinOp::AddAssign:
+    return BinOp::Add;
+  case BinOp::SubAssign:
+    return BinOp::Sub;
+  case BinOp::MulAssign:
+    return BinOp::Mul;
+  case BinOp::DivAssign:
+    return BinOp::Div;
+  case BinOp::ModAssign:
+    return BinOp::Mod;
+  case BinOp::BitAndAssign:
+    return BinOp::BitAnd;
+  case BinOp::BitOrAssign:
+    return BinOp::BitOr;
+  case BinOp::BitXorAssign:
+    return BinOp::BitXor;
+  case BinOp::ShlAssign:
+    return BinOp::Shl;
+  case BinOp::ShrAssign:
+    return BinOp::Shr;
+  default:
+    return op;
+  }
+}
+
+constexpr std::string_view spelling(BinOp op) {
+  switch (op) {
+  case BinOp::Add:
+    return "+";
+  case BinOp::Sub:
+    return "-";
+  case BinOp::Mul:
+    return "*";
+  case BinOp::Div:
+    return "/";
+  case BinOp::Mod:
+    return "%";
+  case BinOp::BitAnd:
+    return "&";
+  case BinOp::BitOr:
+    return "|";
+  case BinOp::BitXor:
+    return "^";
+  case BinOp::Shl:
+    return "<<";
+  case BinOp::Shr:
+    return ">>";
+  case BinOp::Eq:
+    return "==";
+  case BinOp::Neq:
+    return "!=";
+  case BinOp::Lt:
+    return "<";
+  case BinOp::Gt:
+    return ">";
+  case BinOp::Leq:
+    return "<=";
+  case BinOp::Geq:
+    return ">=";
+  case BinOp::And:
+    return "&&";
+  case BinOp::Or:
+    return "||";
+  case BinOp::Assign:
+    return "=";
+  case BinOp::AddAssign:
+    return "+=";
+  case BinOp::SubAssign:
+    return "-=";
+  case BinOp::MulAssign:
+    return "*=";
+  case BinOp::DivAssign:
+    return "/=";
+  case BinOp::ModAssign:
+    return "%=";
+  case BinOp::BitAndAssign:
+    return "&=";
+  case BinOp::BitOrAssign:
+    return "|=";
+  case BinOp::BitXorAssign:
+    return "^=";
+  case BinOp::ShlAssign:
+    return "<<=";
+  case BinOp::ShrAssign:
+    return ">>=";
+  }
+  return "?";
+}
+
+enum class UnOp { Neg, Not, BitNot, Backtick, AddressOf, Deref };
+
+enum class Builtin { Write, WriteLine, Read };
+
+constexpr std::optional<Builtin> builtin_named(std::string_view name) {
+  if (name == "cwrite") {
+    return Builtin::Write;
+  }
+  if (name == "cwriteln") {
+    return Builtin::WriteLine;
+  }
+  if (name == "cread") {
+    return Builtin::Read;
+  }
+  return std::nullopt;
+}
+
+struct TypeExpr {
+  enum class Kind { Primitive, Named, Array, Fun };
+
   SourceLocation location;
+  Kind kind = Kind::Named;
   std::vector<TokenKind> prefixes;
-  enum class Kind { Primitive, Named, Array } kind = Kind::Named;
-  TokenKind primitive = TokenKind::Identifier;
+  TokenKind primitive = TokenKind::Eof;
   std::string name;
-  std::unique_ptr<Type> array_elem;
+  std::unique_ptr<TypeExpr> element;
+  std::optional<Token> length;
+  std::vector<TypeExpr> params;
+  std::unique_ptr<TypeExpr> result;
+};
+
+struct Variable {
+  std::string name;
+  bool mut = false;
+  SourceLocation location;
+  const Type *type = nullptr;
 };
 
 struct Expr {
   struct Literal {
-    TokenKind kind = TokenKind::Identifier;
-    std::string lexeme;
+    Token token;
+    std::uint64_t int_value = 0;
+    double float_value = 0.0;
+    std::string string_value;
+  };
+  struct Name {
+    using Target = std::variant<std::monostate, const Variable *,
+                                const FunDecl *, const EnumDecl *, Builtin>;
+
+    std::string name;
+    Target target;
   };
   struct Binary {
     BinOp op = BinOp::Add;
@@ -66,7 +209,7 @@ struct Expr {
   };
   struct Unary {
     UnOp op = UnOp::Neg;
-    std::unique_ptr<Expr> expr;
+    std::unique_ptr<Expr> operand;
   };
   struct Ternary {
     std::unique_ptr<Expr> cond;
@@ -77,31 +220,49 @@ struct Expr {
     std::unique_ptr<Expr> callee;
     std::vector<Expr> args;
     bool juxtaposition = false;
+    std::optional<Builtin> builtin;
   };
   struct Index {
     std::unique_ptr<Expr> base;
     std::unique_ptr<Expr> index;
   };
   struct Field {
+    enum class Kind { Unresolved, StructMember, EnumVariant, ModuleMember };
+
     std::unique_ptr<Expr> base;
     std::string name;
+    Kind kind = Kind::Unresolved;
+    std::uint32_t index = 0;
+    bool through_ref = false;
+    Builtin builtin = Builtin::Write;
   };
   struct As {
-    std::unique_ptr<Expr> expr;
-    Type type;
+    std::unique_ptr<Expr> operand;
+    TypeExpr type;
   };
   struct StructLit {
     std::string name;
     std::vector<Expr> fields;
   };
   struct ArrayLit {
-    std::vector<Expr> elems;
+    std::vector<Expr> elements;
+  };
+  struct New {
+    TypeExpr type;
+    std::unique_ptr<Expr> count;
+    std::vector<Expr> fields;
+    bool has_fields = false;
+    const Type *allocated = nullptr;
+  };
+  struct Lambda {
+    std::unique_ptr<FunDecl> fun;
   };
 
   SourceLocation location;
-  std::variant<Literal, Binary, Unary, Ternary, Call, Index, Field, As,
-               StructLit, ArrayLit>
+  std::variant<Literal, Name, Binary, Unary, Ternary, Call, Index, Field, As,
+               StructLit, ArrayLit, New, Lambda>
       data;
+  const Type *type = nullptr;
 
   Expr();
   Expr(Expr &&) noexcept;
@@ -115,15 +276,18 @@ struct Block;
 
 struct Stmt {
   struct Let {
-    bool mut = false;
-    std::string name;
-    std::optional<Type> type;
+    Variable var;
+    std::optional<TypeExpr> type;
     std::optional<Expr> init;
+  };
+  struct ElseIf {
+    Expr cond;
+    std::unique_ptr<Block> body;
   };
   struct If {
     Expr cond;
     std::unique_ptr<Block> then_block;
-    std::vector<std::pair<Expr, std::unique_ptr<Block>>> elifs;
+    std::vector<ElseIf> elifs;
     std::unique_ptr<Block> else_block;
   };
   struct Loop {
@@ -131,27 +295,33 @@ struct Stmt {
     std::unique_ptr<Block> body;
   };
   struct MatchArm {
-    std::string name;
+    Token pattern;
     std::unique_ptr<Block> body;
+    bool is_default = false;
+    std::uint64_t value = 0;
   };
   struct Match {
-    Expr expr;
+    Expr scrutinee;
     std::vector<MatchArm> arms;
   };
   struct Return {
-    std::optional<Expr> expr;
+    std::optional<Expr> value;
   };
   struct Break {};
   struct Continue {};
   struct Nested {
     std::unique_ptr<Block> block;
   };
+  struct Free {
+    Expr pointer;
+  };
   struct ExprStmt {
     Expr expr;
   };
 
   SourceLocation location;
-  std::variant<Let, If, Loop, Match, Return, Break, Continue, Nested, ExprStmt>
+  std::variant<Let, If, Loop, Match, Return, Break, Continue, Nested, Free,
+               ExprStmt>
       data;
 
   Stmt();
@@ -174,7 +344,7 @@ struct Import {
 
 struct FieldDecl {
   std::string name;
-  Type type;
+  TypeExpr type;
   SourceLocation location;
 };
 
@@ -182,27 +352,34 @@ struct StructDecl {
   std::string name;
   std::vector<FieldDecl> fields;
   SourceLocation location;
+  const Type *type = nullptr;
+};
+
+struct EnumVariant {
+  std::string name;
+  SourceLocation location;
 };
 
 struct EnumDecl {
   std::string name;
-  std::vector<std::string> variants;
+  std::vector<EnumVariant> variants;
   SourceLocation location;
+  const Type *type = nullptr;
 };
 
 struct Param {
-  std::string name;
-  Type type;
-  SourceLocation location;
+  Variable var;
+  TypeExpr type;
 };
 
 struct FunDecl {
   std::string name;
   std::vector<Param> params;
   bool has_parens = false;
-  std::optional<Type> return_type;
+  std::optional<TypeExpr> return_type;
   Block body;
   SourceLocation location;
+  const Type *type = nullptr;
 };
 
 using Item = std::variant<Import, StructDecl, EnumDecl, FunDecl>;

@@ -1,0 +1,33 @@
+// Every integer width, signedness, literal forms and wrapping.
+
+fun main {
+  let a: i8 = 127;
+  let b: i8 = a + 1;
+  cwriteln "i8 wraps to " b;
+  let c: i8 = -128;
+  cwriteln "i8 min " c;
+
+  let d: u16 = 65535;
+  cwriteln "u16 max " d " + 1 = " (d + 1);
+
+  let e: i64 = -9'223'372'036'854'775'808;
+  cwriteln "i64 min " e;
+  let f: u64 = 18'446'744'073'709'551'615;
+  cwriteln "u64 max " f;
+
+  let g = 0xFF;
+  let h = 0o777;
+  let k = 0b1010'1010;
+  cwriteln g " " h " " k;
+
+  let small: u32 = 3;
+  let large: u32 = 4'000'000'000;
+  cwriteln (small < large) " " (large > small) " " (large / small);
+
+  let size: usize = 1'000'000;
+  let index: isize = -42;
+  cwriteln size " " index;
+
+  let typed = 7u8 + 250u8;
+  cwriteln typed;
+}

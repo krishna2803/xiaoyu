@@ -31,62 +31,52 @@ target_compile_options(
 include(GoogleTest)
 gtest_discover_tests(xiaoyu_tests)
 
-file(GLOB LEXER_VALID_FILES
-  ${CMAKE_SOURCE_DIR}/tests/lexer/valid/*.xy
-)
+# Registers one test per `.xy` file in `dir`. Valid programs must not report
+# errors; invalid ones must.
+function(xiaoyu_add_file_tests prefix dir expect)
+  file(GLOB samples ${CMAKE_CURRENT_SOURCE_DIR}/${dir}/*.xy)
+  foreach(sample ${samples})
+    get_filename_component(name "${sample}" NAME_WE)
+    add_test(
+      NAME ${prefix}_${name}
+      COMMAND $<TARGET_FILE:xiaoyu> ${ARGN} ${sample}
+    )
+    if(expect STREQUAL "success")
+      set_tests_properties(${prefix}_${name} PROPERTIES
+        FAIL_REGULAR_EXPRESSION ": error:"
+      )
+    else()
+      set_tests_properties(${prefix}_${name} PROPERTIES
+        PASS_REGULAR_EXPRESSION ": error:"
+      )
+    endif()
+  endforeach()
+endfunction()
 
-foreach(sample ${LEXER_VALID_FILES})
-  get_filename_component(sample_name "${sample}" NAME_WE)
+xiaoyu_add_file_tests(lexer_valid lexer/valid success --lex)
+xiaoyu_add_file_tests(lexer_invalid lexer/invalid failure --lex)
+xiaoyu_add_file_tests(parser_valid parser/valid success --parse)
+xiaoyu_add_file_tests(parser_invalid parser/invalid failure --parse)
+xiaoyu_add_file_tests(sema_invalid sema/invalid failure -o -)
+
+find_program(XIAOYU_LLI lli HINTS ${LLVM_TOOLS_BINARY_DIR})
+if(NOT XIAOYU_LLI)
+  message(WARNING "lli not found; codegen tests only check that IR is generated")
+endif()
+
+set(XIAOYU_IR_DIR ${CMAKE_BINARY_DIR}/ir)
+file(MAKE_DIRECTORY ${XIAOYU_IR_DIR})
+
+file(GLOB CODEGEN_FILES ${CMAKE_CURRENT_SOURCE_DIR}/codegen/*.xy)
+foreach(sample ${CODEGEN_FILES})
+  get_filename_component(name "${sample}" NAME_WE)
   add_test(
-    NAME lexer_valid_${sample_name}
-    COMMAND $<TARGET_FILE:xiaoyu> --lex ${sample}
-  )
-  set_tests_properties(lexer_valid_${sample_name} PROPERTIES
-    FAIL_REGULAR_EXPRESSION ": error:"
-  )
-endforeach()
-
-file(GLOB LEXER_INVALID_FILES
-  ${CMAKE_SOURCE_DIR}/tests/lexer/invalid/*.xy
-)
-
-foreach(sample ${LEXER_INVALID_FILES})
-  get_filename_component(sample_name "${sample}" NAME_WE)
-  add_test(
-    NAME lexer_invalid_${sample_name}
-    COMMAND $<TARGET_FILE:xiaoyu> --lex ${sample}
-  )
-  set_tests_properties(lexer_invalid_${sample_name} PROPERTIES
-    PASS_REGULAR_EXPRESSION ": error:"
-  )
-endforeach()
-
-file(GLOB PARSER_VALID_FILES
-  ${CMAKE_SOURCE_DIR}/tests/parser/valid/*.xy
-)
-
-foreach(sample ${PARSER_VALID_FILES})
-  get_filename_component(sample_name "${sample}" NAME_WE)
-  add_test(
-    NAME parser_valid_${sample_name}
-    COMMAND $<TARGET_FILE:xiaoyu> ${sample}
-  )
-  set_tests_properties(parser_valid_${sample_name} PROPERTIES
-    FAIL_REGULAR_EXPRESSION ": error:"
-  )
-endforeach()
-
-file(GLOB PARSER_INVALID_FILES
-  ${CMAKE_SOURCE_DIR}/tests/parser/invalid/*.xy
-)
-
-foreach(sample ${PARSER_INVALID_FILES})
-  get_filename_component(sample_name "${sample}" NAME_WE)
-  add_test(
-    NAME parser_invalid_${sample_name}
-    COMMAND $<TARGET_FILE:xiaoyu> ${sample}
-  )
-  set_tests_properties(parser_invalid_${sample_name} PROPERTIES
-    PASS_REGULAR_EXPRESSION ": error:"
+    NAME codegen_${name}
+    COMMAND ${CMAKE_COMMAND}
+      -DXIAOYU=$<TARGET_FILE:xiaoyu>
+      -DLLI=${XIAOYU_LLI}
+      -DSOURCE=${sample}
+      -DOUTPUT_DIR=${XIAOYU_IR_DIR}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/run_codegen_test.cmake
   )
 endforeach()

@@ -1,0 +1,4 @@
+fun main {
+  let x: u32 = 5;
+  let y = -x;
+}

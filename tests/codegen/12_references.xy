@@ -1,0 +1,54 @@
+// References: taking addresses, dereferencing, writing through refs and nil.
+
+struct counter {
+  value: i32;
+}
+
+fun swap(a: ref i32, b: ref i32) {
+  let t = *a;
+  *a = *b;
+  *b = t;
+}
+
+fun bump(c: ref counter) {
+  c.value += 1;
+}
+
+fun largest(values: ref [i32; 4]) -> ref i32 {
+  let mut best = &values[0];
+  let mut i = 1;
+  loop until i == 4 {
+    if values[i] > *best {
+      best = &values[i];
+    }
+    i += 1;
+  }
+  return best;
+}
+
+fun main {
+  let mut x = 1;
+  let mut y = 2;
+  swap(&x, &y);
+  cwriteln "x " x " y " y;
+
+  let mut r = &x;
+  *r = 42;
+  cwriteln "through ref " x " " (*r);
+  let rr = &r;
+  **rr = 7;
+  cwriteln "double ref " x;
+
+  let mut c = mut counter { 0 };
+  bump(&c);
+  bump(&c);
+  cwriteln "counter " c.value;
+
+  let mut values = [4, 17, 9, 3];
+  let top = largest(&values);
+  *top = 0;
+  cwriteln values[0] " " values[1] " " values[2] " " values[3];
+
+  let maybe: opt ref i32 = nil;
+  cwriteln (maybe == nil) " " (r == nil);
+}

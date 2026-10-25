@@ -1,0 +1,13 @@
+fun bump(mut n: i32, values: [i32; 3]) -> i32 {
+  n += values[0];
+  return n;
+}
+
+fun main {
+  let grid: [[byte; 4]; 2];
+  match 3 {
+    1 { }
+    _ { }
+  }
+  cwriteln "sum: " (1 + 2) " call: " bump(1, [1, 2, 3]);
+}

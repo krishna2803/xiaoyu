@@ -3,8 +3,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <format>
-#include <iostream>
 #include <print>
 #include <string>
 #include <string_view>
@@ -59,12 +59,39 @@ constexpr std::array kSuffixes{
     Suffix{"i8", false},    Suffix{"u8", false},
 };
 
-} // namespace
-
-std::string LexError::format() const {
-  return std::format("{}:{}:{}: error: {}", filename, location.line,
-                     location.column, message);
+constexpr bool is_escape(char c) {
+  switch (c) {
+  case 'n':
+  case 't':
+  case 'r':
+  case '\\':
+  case '"':
+  case '\'':
+  case '0':
+    return true;
+  default:
+    return false;
+  }
 }
+
+constexpr bool is_utf8_continuation(char c) {
+  return (static_cast<unsigned char>(c) & 0xC0) == 0x80;
+}
+
+constexpr std::size_t utf8_sequence_length(unsigned char lead) {
+  if (lead >= 0xC2 && lead <= 0xDF) {
+    return 2;
+  }
+  if (lead >= 0xE0 && lead <= 0xEF) {
+    return 3;
+  }
+  if (lead >= 0xF0 && lead <= 0xF4) {
+    return 4;
+  }
+  return 1;
+}
+
+} // namespace
 
 Lexer::Lexer(std::string_view source, std::string_view filename)
     : source_(source), filename_(filename) {}
@@ -121,7 +148,7 @@ bool Lexer::match(char expected) {
 }
 
 void Lexer::set_error(std::string message) {
-  errors_.push_back(LexError{
+  errors_.push_back(Diagnostic{
       .filename = filename_,
       .location = SourceLocation{start_line_, start_column_},
       .message = std::move(message),
@@ -366,26 +393,8 @@ Token Lexer::lex_string() {
         set_error("unterminated string literal");
         return {};
       }
-      char esc = peek();
-      switch (esc) {
-      case 'n':
-      case 't':
-      case 'r':
-      case '\\':
-      case '"':
-      case '0':
-        advance();
-        break;
-      default:
-        start_line_ = line_;
-        start_column_ = column_ > 1 ? column_ - 1 : column_;
-        if (esc == '\n' || esc == '\r' || esc == '\0') {
-          set_error("unterminated escape sequence");
-          return {};
-        }
-        set_error(std::format("unknown escape sequence '\\{}'", esc));
-        advance();
-        continue;
+      if (!lex_escape()) {
+        return {};
       }
       continue;
     }
@@ -395,8 +404,71 @@ Token Lexer::lex_string() {
   return {};
 }
 
+Token Lexer::lex_char() {
+  std::size_t length = 0;
+  bool valid = true;
+  while (!is_at_end() && peek() != '\'') {
+    char c = peek();
+    if (c == '\n' || c == '\r') {
+      set_error("unterminated character literal");
+      return {};
+    }
+    advance();
+    ++length;
+    if (c == '\\') {
+      if (is_at_end()) {
+        break;
+      }
+      std::size_t errors = errors_.size();
+      if (!lex_escape()) {
+        return {};
+      }
+      valid = valid && errors_.size() == errors;
+    } else if (static_cast<unsigned char>(c) >= 0x80 && valid) {
+      set_error("character literal must be ASCII; use a string instead");
+      valid = false;
+    }
+  }
+  if (is_at_end()) {
+    set_error("unterminated character literal");
+    return {};
+  }
+  advance();
+  if (!valid) {
+    return {};
+  }
+  if (length != 1) {
+    set_error(length == 0
+                  ? "empty character literal"
+                  : "character literal must contain exactly one character");
+    return {};
+  }
+  return make_token(TokenKind::CharLiteral);
+}
+
+// Called with the backslash consumed. Unknown escapes are reported and
+// skipped so lexing can continue; only a line break ends the literal.
+bool Lexer::lex_escape() {
+  char esc = peek();
+  if (is_escape(esc)) {
+    advance();
+    return true;
+  }
+  start_line_ = line_;
+  start_column_ = column_ > 1 ? column_ - 1 : column_;
+  if (esc == '\n' || esc == '\r') {
+    set_error("unterminated escape sequence");
+    return false;
+  }
+  set_error(std::format("unknown escape sequence '\\{}'", esc));
+  advance();
+  return true;
+}
+
 Token Lexer::next_token() {
+  std::size_t before_skip = current_;
   skip_whitespace_and_comments();
+  bool space_before = current_ != before_skip;
 
   start_ = current_;
   start_line_ = line_;
@@ -406,6 +478,12 @@ Token Lexer::next_token() {
     return make_token(TokenKind::Eof);
   }
 
+  Token token = lex_token();
+  token.space_before = space_before;
+  return token;
+}
+
+Token Lexer::lex_token() {
   char c = advance();
   switch (c) {
   case '(':
@@ -466,6 +544,8 @@ Token Lexer::next_token() {
     return make_token(match('=') ? TokenKind::OpGeq : TokenKind::OpGt);
   case '"':
     return lex_string();
+  case '\'':
+    return lex_char();
   default:
     if (is_ident_start(c)) {
       return lex_identifier();
@@ -473,14 +553,34 @@ Token Lexer::next_token() {
     if (c >= '0' && c <= '9') {
       return lex_number();
     }
-    if (is_ascii_print(c)) {
-      set_error(std::format("unrecognized character '{}'", c));
-    } else {
-      set_error(std::format("unrecognized character U+{:02X}",
-                            static_cast<unsigned char>(c)));
-    }
+    report_unrecognized(c);
     return {};
   }
+}
+
+void Lexer::report_unrecognized(char first) {
+  if (is_ascii_print(first)) {
+    set_error(std::format("unrecognized character '{}'", first));
+    return;
+  }
+
+  auto lead = static_cast<unsigned char>(first);
+  std::size_t length = utf8_sequence_length(lead);
+  std::size_t available = 1;
+  while (available < length && is_utf8_continuation(peek(available - 1))) {
+    ++available;
+  }
+  if (length == 1 || available < length) {
+    set_error(std::format("invalid byte 0x{:02X}", lead));
+    return;
+  }
+
+  std::uint32_t code_point = lead & (0x7F >> length);
+  for (std::size_t i = 1; i < length; ++i) {
+    code_point =
+        (code_point << 6) | (static_cast<unsigned char>(advance()) & 0x3F);
+  }
+  set_error(std::format("unrecognized character U+{:04X}", code_point));
 }
 
 void print_token_table(const std::vector<Token> &tokens) {
@@ -501,11 +601,4 @@ void print_token_table(const std::vector<Token> &tokens) {
                  token.location.line, token.location.column, colours::kReset);
   }
 }
-
-void print_lex_errors(const std::vector<LexError> &errors) {
-  for (const auto &error : errors) {
-    std::cerr << colours::kRed << error.format() << colours::kReset << "\n";
-  }
-}
-
 } // namespace xiaoyu

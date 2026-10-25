@@ -1,0 +1,53 @@
+// Byte arrays as strings: initialization from literals and in-place edits.
+
+fun length(text: ref byte) -> i32 {
+  let mut n = 0;
+  loop until text[n] == '\0' {
+    n += 1;
+  }
+  return n;
+}
+
+fun upper(text: ref byte) {
+  let mut i = 0;
+  loop until text[i] == '\0' {
+    if text[i] >= 'a' && text[i] <= 'z' {
+      text[i] -= 'a' - 'A';
+    }
+    i += 1;
+  }
+}
+
+fun reverse(text: ref byte) {
+  let mut lo = 0;
+  let mut hi = length(text) - 1;
+  loop until lo >= hi {
+    let c = text[lo];
+    text[lo] = text[hi];
+    text[hi] = c;
+    lo += 1;
+    hi -= 1;
+  }
+}
+
+fun main {
+  let mut word: [byte; 16] = "xiaoyu";
+  cwriteln word " has " length(&word) " bytes";
+  upper(&word);
+  cwriteln word;
+  reverse(&word);
+  cwriteln word;
+
+  let mut letters: [byte; 4];
+  letters[0] = 'H';
+  letters[1] = 'i';
+  letters[2] = '!';
+  cwriteln letters " " letters[0] " " (letters[1] as i32);
+
+  let greeting = "hello";
+  cwriteln greeting " " greeting[1];
+
+  let mut abc: [byte] = "abc";
+  abc[0] = abc[2];
+  cwriteln abc;
+}

@@ -16,6 +16,23 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(XIAOYU_BUILD_TESTS "Build GoogleTest-based validation tests" ON)
 set(XIAOYU_COLOURS "no" CACHE STRING "Enable ANSI colour output (yes/no)")
 
+if(NOT LLVM_DIR)
+  find_program(XIAOYU_LLVM_CONFIG NAMES llvm-config)
+  if(XIAOYU_LLVM_CONFIG)
+    execute_process(
+      COMMAND ${XIAOYU_LLVM_CONFIG} --cmakedir
+      OUTPUT_VARIABLE LLVM_DIR
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+  endif()
+endif()
+
+find_package(LLVM REQUIRED CONFIG)
+if(LLVM_PACKAGE_VERSION VERSION_LESS 18)
+  message(FATAL_ERROR "LLVM 18 or newer is required, found ${LLVM_PACKAGE_VERSION}")
+endif()
+message(STATUS "Using LLVM ${LLVM_PACKAGE_VERSION} from ${LLVM_DIR}")
+
 add_subdirectory(include)
 add_subdirectory(src)
 

@@ -1,0 +1,11 @@
+fun apply(f: fun(i32) -> i32, x: i32) -> i32 {
+  return f(x);
+}
+
+fun main {
+  let twice = fun (x: i32) -> i32 { return x * 2; };
+  let noop = fun () {};
+  let table: [fun(i32) -> i32; 2] = [twice, twice];
+  apply(twice, 3);
+  apply fun (x: i32) -> i32 { return x; } 4;
+}

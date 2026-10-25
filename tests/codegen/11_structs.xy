@@ -1,0 +1,45 @@
+// Structs: literals, nested fields, copies, by-value passing and arrays.
+
+struct point {
+  x: i32;
+  y: i32;
+}
+
+struct rect {
+  origin: point;
+  size: point;
+}
+
+fun area(r: rect) -> i32 {
+  return r.size.x * r.size.y;
+}
+
+fun translate(p: point, dx: i32, dy: i32) -> point {
+  return mut point { p.x + dx, p.y + dy };
+}
+
+fun main {
+  let mut p = mut point { 3, 4 };
+  cwriteln "p = (" p.x ", " p.y ")";
+  p.x = 10;
+  p.y += 1;
+  cwriteln "p = (" p.x ", " p.y ")";
+
+  let moved = translate(p, -2, 3);
+  cwriteln "moved = (" moved.x ", " moved.y ")";
+  cwriteln "via call: " translate(p, 1, 1).x;
+
+  let mut r = mut rect { mut point { 0, 0 }, mut point { 6, 7 } };
+  cwriteln "area " area(r);
+  r.size.x = 2;
+  cwriteln "area " area(r) " origin.x " r.origin.x;
+
+  let copy = r;
+  r.origin.y = 99;
+  cwriteln "copy.origin.y " copy.origin.y;
+
+  let mut points: [point; 3];
+  points[1].x = 5;
+  points[2] = mut point { 7, 8 };
+  cwriteln points[0].x " " points[1].x " " points[2].y;
+}

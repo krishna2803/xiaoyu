@@ -1,0 +1,43 @@
+// Two-dimensional arrays passed by reference.
+
+fun multiply(a: ref [[i32; 3]; 3], b: ref [[i32; 3]; 3],
+             out: ref [[i32; 3]; 3]) {
+  let mut i = 0;
+  loop until i == 3 {
+    let mut j = 0;
+    loop until j == 3 {
+      let mut sum = 0;
+      let mut k = 0;
+      loop until k == 3 {
+        sum += a[i][k] * b[k][j];
+        k += 1;
+      }
+      out[i][j] = sum;
+      j += 1;
+    }
+    i += 1;
+  }
+}
+
+fun print(m: ref [[i32; 3]; 3]) {
+  let mut i = 0;
+  loop until i == 3 {
+    cwriteln m[i][0] " " m[i][1] " " m[i][2];
+    i += 1;
+  }
+}
+
+fun main {
+  let mut a = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+  let mut identity: [[i32; 3]; 3];
+  let mut i = 0;
+  loop until i == 3 {
+    identity[i][i] = 1;
+    i += 1;
+  }
+  let mut result: [[i32; 3]; 3];
+  multiply(&a, &identity, &result);
+  print(&result);
+  multiply(&a, &a, &result);
+  print(&result);
+}

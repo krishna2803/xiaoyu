@@ -1,0 +1,37 @@
+// `match` on integers, with and without a default arm.
+
+fun day_name(day: i32) -> ref byte {
+  match day {
+    1 { return "mon"; }
+    2 { return "tue"; }
+    3 { return "wed"; }
+    6 { return "sat"; }
+    7 { return "sun"; }
+    _ { return "mid-week"; }
+  }
+}
+
+fun main {
+  let mut day = 1;
+  loop until day > 7 {
+    cwrite day_name(day) " ";
+    day += 1;
+  }
+  cwriteln();
+
+  let value: u8 = 200;
+  match value {
+    200 { cwriteln "two hundred"; }
+    _ { cwriteln "something else"; }
+  }
+
+  let mut hits = 0;
+  let mut i = 0;
+  loop until i == 10 {
+    match i % 3 {
+      0 { hits += 1; }
+    }
+    i += 1;
+  }
+  cwriteln "multiples of three: " hits;
+}

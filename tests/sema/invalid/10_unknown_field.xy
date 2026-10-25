@@ -1,0 +1,9 @@
+struct point {
+  x: i32;
+  y: i32;
+}
+
+fun main {
+  let p = mut point { 1, 2 };
+  cwriteln p.z;
+}

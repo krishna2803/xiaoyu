@@ -1,0 +1,4 @@
+fun main {
+  let base = 10;
+  let add_base = fun (x: i32) -> i32 { return x + base; };
+}

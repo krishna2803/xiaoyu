@@ -1,6 +1,10 @@
+// lexer interface. print_token_table is kept here for now, but i might need to
+// move it later somewhere else mayb?
+
 #pragma once
 
 #include "lexer/token.hh"
+#include "utils/diagnostic.hh"
 
 #include <cstdint>
 #include <string>
@@ -9,17 +13,9 @@
 
 namespace xiaoyu {
 
-struct LexError {
-  std::string filename;
-  SourceLocation location;
-  std::string message;
-
-  std::string format() const;
-};
-
 struct LexResult {
   std::vector<Token> tokens;
-  std::vector<LexError> errors;
+  std::vector<Diagnostic> errors;
 };
 
 class Lexer {
@@ -30,6 +26,7 @@ public:
 
 private:
   Token next_token();
+  Token lex_token();
 
   bool is_at_end() const;
   char peek(std::size_t ahead = 0) const;
@@ -44,6 +41,9 @@ private:
   Token lex_identifier();
   Token lex_number();
   Token lex_string();
+  Token lex_char();
+  bool lex_escape();
+  void report_unrecognized(char first);
 
   bool lex_digits(int radix, bool required, std::string_view radix_name,
                   bool got_digit = false);
@@ -60,10 +60,9 @@ private:
   std::uint32_t column_ = 1;
   std::uint32_t start_line_ = 1;
   std::uint32_t start_column_ = 1;
-  std::vector<LexError> errors_;
+  std::vector<Diagnostic> errors_;
 };
 
 void print_token_table(const std::vector<Token> &tokens);
-void print_lex_errors(const std::vector<LexError> &errors);
 
 } // namespace xiaoyu
