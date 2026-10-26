@@ -11,6 +11,7 @@ target_link_libraries(
   xiaoyu_tests
   PRIVATE
     xiaoyu_core
+    xiaoyu_backend
     gtest_main
 )
 

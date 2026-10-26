@@ -1,6 +1,5 @@
 # Xiaoyu Language Reference
 
-
 ## A first program
 
 ```xiaoyu
