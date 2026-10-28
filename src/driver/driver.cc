@@ -1,11 +1,13 @@
-// argument parsing and the lex -> parse -> sema -> ir pipeline
+// argument parsing and the lex -> parse -> sema -> ir -> asm pipeline
 
 #include "driver/driver.hh"
 
 #include "codegen/codegen.hh"
 #include "codegen/target.hh"
+#include "ir/reader.hh"
 #include "lexer/lexer.hh"
 #include "parser/parser.hh"
+#include "riscv/riscv.hh"
 #include "sema/sema.hh"
 #include "sema/types.hh"
 #include "utils/colours.hh"
@@ -19,6 +21,8 @@
 
 namespace xiaoyu {
 namespace {
+
+constexpr std::string_view kRiscvTriple = "riscv64-unknown-linux-gnu";
 
 void report(std::string_view message) {
   std::cerr << colours::kRed << "xiaoyu: error: " << message << colours::kReset
@@ -34,42 +38,67 @@ std::optional<std::string> read_file(const std::string &path) {
                      std::istreambuf_iterator<char>()};
 }
 
+bool is_ir_file(const std::string &path) {
+  return std::filesystem::path(path).extension() == ".ll";
+}
+
 std::string output_path(const Options &options) {
   if (!options.output.empty()) {
     return options.output;
   }
   return std::filesystem::path(options.input)
       .filename()
-      .replace_extension(".ll")
+      .replace_extension(options.stage == Stage::Asm ? ".s" : ".ll")
       .string();
 }
 
-bool write_output(const std::string &path, const std::string &ir) {
+bool write_output(const std::string &path, const std::string &text) {
   if (path == "-") {
-    std::cout << ir;
+    std::cout << text;
     return true;
   }
   std::ofstream out(path, std::ios::binary);
-  if (!out || !(out << ir)) {
+  if (!out || !(out << text)) {
     report("could not write '" + path + "'");
     return false;
   }
   return true;
 }
 
+std::optional<std::string> lower_to_riscv(const std::string &ir,
+                                          std::string_view origin) {
+  std::string error;
+  std::unique_ptr<ir::Module> module = ir::read_module(ir, error);
+  if (!module) {
+    report(std::string(origin) + ": " + error);
+    return std::nullopt;
+  }
+  std::optional<std::string> assembly = riscv::emit_assembly(*module, error);
+  if (!assembly) {
+    report(std::string(origin) + ": riscv backend: " + error);
+  }
+  return assembly;
+}
+
 } // namespace
 
 void print_usage() {
-  std::cerr << "Usage: xiaoyu [--lex | --parse] [--target <triple>] "
+  std::cerr << "Usage: xiaoyu [--lex | --parse | -S] [--target <triple>] "
                "[-o <file>] <file.xy>\n"
+               "       xiaoyu -S [-o <file>] <file.ll>\n"
                "\n"
                "  --lex              print the token table and stop\n"
                "  --parse            parse, then print the token table\n"
-               "  --target <triple>  generate IR for <triple> (default: host)\n"
-               "  -o <file>          write LLVM IR to <file> ('-' for "
+               "  -S                 write RISC-V (rv64) assembly instead of "
+               "LLVM IR\n"
+               "  --target <triple>  generate IR for <triple> (default: host, "
+               "riscv64 with -S)\n"
+               "  -o <file>          write the output to <file> ('-' for "
                "stdout)\n"
                "\n"
-               "Without --lex or --parse, xiaoyu writes LLVM IR to <file>.ll\n";
+               "Without any of these, xiaoyu writes LLVM IR to <file>.ll. "
+               "With -S it\n"
+               "writes <file>.s, and a .ll input skips the front end.\n";
 }
 
 std::optional<Options> parse_options(int argc, char **argv) {
@@ -84,6 +113,8 @@ std::optional<Options> parse_options(int argc, char **argv) {
       options.stage = Stage::Lex;
     } else if (arg == "--parse") {
       options.stage = Stage::Parse;
+    } else if (arg == "-S") {
+      options.stage = Stage::Asm;
     } else if (arg == "-o" || arg == "--target") {
       const char *next = i + 1 < argc ? argv[++i] : nullptr;
       if (next == nullptr) {
@@ -105,6 +136,18 @@ std::optional<Options> parse_options(int argc, char **argv) {
     print_usage();
     return std::nullopt;
   }
+  if (options.stage == Stage::Asm) {
+    if (options.target.empty()) {
+      options.target = kRiscvTriple;
+    } else if (!options.target.starts_with("riscv64")) {
+      report("-S only supports riscv64 targets");
+      return std::nullopt;
+    }
+  }
+  if (is_ir_file(options.input) && options.stage != Stage::Asm) {
+    report("a .ll input needs -S");
+    return std::nullopt;
+  }
   return options;
 }
 
@@ -118,6 +161,11 @@ int run(const Options &options) {
   if (!source) {
     report("could not open file '" + options.input + "'");
     return 1;
+  }
+  if (is_ir_file(options.input)) {
+    std::optional<std::string> assembly =
+        lower_to_riscv(*source, options.input);
+    return assembly && write_output(output_path(options), *assembly) ? 0 : 1;
   }
 
   LexResult lexed = Lexer(*source, options.input).tokenize();
@@ -160,6 +208,12 @@ int run(const Options &options) {
   if (!ir) {
     report("generated invalid LLVM IR (this is a compiler bug):\n" + error);
     return 1;
+  }
+  if (options.stage == Stage::Asm) {
+    ir = lower_to_riscv(*ir, options.input);
+    if (!ir) {
+      return 1;
+    }
   }
   return write_output(output_path(options), *ir) ? 0 : 1;
 }
