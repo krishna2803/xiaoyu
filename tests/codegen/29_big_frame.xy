@@ -1,0 +1,30 @@
+// a local array over 2 KiB so stack offsets don't fit an immediate, and
+// an array copy long enough to need a loop
+
+fun fill(values: ref i64, count: i32) {
+  let mut i = 0;
+  loop until i == count {
+    values[i] = (i * i) as i64;
+    i += 1;
+  }
+}
+
+fun main {
+  let mut big: [i64; 600];
+  fill(&big, 600);
+  let copy = big;
+  big[0] = 99;
+
+  let mut total: i64 = 0;
+  let mut i = 0;
+  loop until i == 600 {
+    total += copy[i];
+    i += 1;
+  }
+  cwriteln "total " total;
+  cwriteln "last " copy[599] " first " copy[0] " " big[0];
+
+  let small: [i32; 3] = [7, 8, 9];
+  let after = 42;
+  cwriteln small[2] " " after;
+}

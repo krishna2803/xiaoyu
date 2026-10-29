@@ -81,3 +81,52 @@ foreach(sample ${CODEGEN_FILES})
       -P ${CMAKE_CURRENT_SOURCE_DIR}/run_codegen_test.cmake
   )
 endforeach()
+
+# same programs through -S, linked with clang for riscv64 and run under
+# QEMU. tests/backend has .ll files the front end can't produce
+set(XIAOYU_RISCV_CC clang CACHE STRING
+  "Compiler that assembles and links the RISC-V test programs")
+set(XIAOYU_RISCV_SYSROOT "" CACHE PATH
+  "Sysroot with a riscv64 glibc, found automatically when empty")
+
+find_program(XIAOYU_QEMU NAMES qemu-riscv64 qemu-riscv64-static)
+find_program(XIAOYU_RISCV_CC_PATH ${XIAOYU_RISCV_CC})
+
+set(riscv_sysroot ${XIAOYU_RISCV_SYSROOT})
+if(NOT riscv_sysroot AND EXISTS /usr/riscv64-linux-gnu/usr/lib/crt1.o)
+  # Arch keeps the cross glibc under usr/, clang only finds it with this
+  set(riscv_sysroot /usr/riscv64-linux-gnu)
+endif()
+
+if(NOT XIAOYU_QEMU OR NOT XIAOYU_RISCV_CC_PATH)
+  message(WARNING "qemu-riscv64 or ${XIAOYU_RISCV_CC} not found; "
+    "RISC-V tests are skipped")
+  return()
+endif()
+
+set(XIAOYU_ASM_DIR ${CMAKE_BINARY_DIR}/asm)
+file(MAKE_DIRECTORY ${XIAOYU_ASM_DIR})
+
+file(GLOB RISCV_FILES
+  ${CMAKE_CURRENT_SOURCE_DIR}/codegen/*.xy
+  ${CMAKE_CURRENT_SOURCE_DIR}/backend/*.ll
+)
+foreach(sample ${RISCV_FILES})
+  get_filename_component(name "${sample}" NAME_WE)
+  get_filename_component(kind "${sample}" EXT)
+  set(prefix riscv)
+  if(kind STREQUAL ".ll")
+    set(prefix backend)
+  endif()
+  add_test(
+    NAME ${prefix}_${name}
+    COMMAND ${CMAKE_COMMAND}
+      -DXIAOYU=$<TARGET_FILE:xiaoyu>
+      -DCC=${XIAOYU_RISCV_CC_PATH}
+      -DQEMU=${XIAOYU_QEMU}
+      -DSYSROOT=${riscv_sysroot}
+      -DSOURCE=${sample}
+      -DOUTPUT_DIR=${XIAOYU_ASM_DIR}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/run_riscv_test.cmake
+  )
+endforeach()

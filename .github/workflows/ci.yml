@@ -44,7 +44,8 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build clang llvm-dev llvm
+          sudo apt-get install -y ninja-build clang llvm-dev llvm \
+            gcc-riscv64-linux-gnu qemu-user
 
       - name: Configure
         run: |

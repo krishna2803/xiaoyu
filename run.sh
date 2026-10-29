@@ -81,6 +81,74 @@ run_codegen_tests() {
   done
 }
 
+find_qemu() {
+  if command -v qemu-riscv64 >/dev/null 2>&1; then
+    command -v qemu-riscv64
+  elif command -v qemu-riscv64-static >/dev/null 2>&1; then
+    command -v qemu-riscv64-static
+  fi
+}
+
+# arch keeps the riscv64 glibc under usr/ and clang needs to be told
+riscv_sysroot() {
+  if [ -n "$RISCV_SYSROOT" ]; then
+    echo "$RISCV_SYSROOT"
+  elif [ -f /usr/riscv64-linux-gnu/usr/lib/crt1.o ]; then
+    echo /usr/riscv64-linux-gnu
+  fi
+}
+
+riscv_link() {
+  sysroot="$(riscv_sysroot)"
+  if [ -n "$sysroot" ]; then
+    "$RISCV_CC" --target=riscv64-linux-gnu --sysroot="$sysroot" -static \
+      "$1" -o "$2" -lm
+  else
+    "$RISCV_CC" --target=riscv64-linux-gnu -static "$1" -o "$2" -lm
+  fi
+}
+
+run_riscv_tests() {
+  asm_dir="$BUILD_DIR/asm"
+  mkdir -p "$asm_dir"
+  qemu="$(find_qemu)"
+  RISCV_CC="${RISCV_CC:-clang}"
+  echo "== RISC-V: assembling into $asm_dir and running under QEMU =="
+  if [ -z "$qemu" ] || ! command -v "$RISCV_CC" >/dev/null 2>&1; then
+    echo "(qemu-riscv64 or $RISCV_CC not found: skipping RISC-V tests)"
+    return 0
+  fi
+  for f in tests/codegen/*.xy tests/backend/*.ll; do
+    name="$(basename "$f")"
+    name="${name%.*}"
+    dir="$(dirname "$f")"
+    asm="$asm_dir/$name.s"
+    echo "--- $f -> $asm ---"
+    if ! "$EXE" -S -o "$asm" "$f"; then
+      echo "FAILED: could not generate assembly for $f"
+      STATUS=1
+      continue
+    fi
+    if ! riscv_link "$asm" "$asm_dir/$name"; then
+      echo "FAILED: could not link $asm"
+      STATUS=1
+      continue
+    fi
+    input="$dir/$name.in"
+    if [ ! -f "$input" ]; then
+      input=/dev/null
+    fi
+    if "$qemu" "$asm_dir/$name" <"$input" >"$asm_dir/$name.actual" &&
+      cmp -s "$asm_dir/$name.actual" "$dir/$name.out"; then
+      echo "output matches $name.out"
+    else
+      echo "FAILED: output differs from $name.out"
+      diff "$dir/$name.out" "$asm_dir/$name.actual" || true
+      STATUS=1
+    fi
+  done
+}
+
 run_file_tests() {
   EXE="$1"
   STATUS=0
@@ -90,6 +158,7 @@ run_file_tests() {
   expect_failure --parse tests/parser/invalid
   expect_failure "-o /dev/null" tests/sema/invalid
   run_codegen_tests
+  run_riscv_tests
   return "$STATUS"
 }
 
@@ -123,11 +192,17 @@ have_compiler() {
     command -v c++ >/dev/null 2>&1
 }
 
+have_riscv_tools() {
+  [ -n "$(find_qemu)" ] &&
+    command -v riscv64-linux-gnu-gcc >/dev/null 2>&1
+}
+
 have_deps() {
   command -v cmake >/dev/null 2>&1 &&
     have_compiler &&
     command -v llvm-config >/dev/null 2>&1 &&
-    { command -v ninja >/dev/null 2>&1 || command -v make >/dev/null 2>&1; }
+    { command -v ninja >/dev/null 2>&1 || command -v make >/dev/null 2>&1; } &&
+    { [ "$(uname -s)" != Linux ] || have_riscv_tools; }
 }
 
 install_deps() {
@@ -143,9 +218,11 @@ install_deps() {
   Linux)
     if command -v apt-get >/dev/null 2>&1; then
       sudo apt-get update
-      sudo apt-get install -y build-essential cmake ninja-build clang llvm-dev llvm
+      sudo apt-get install -y build-essential cmake ninja-build clang llvm-dev llvm \
+        gcc-riscv64-linux-gnu qemu-user
     elif command -v pacman >/dev/null 2>&1; then
-      sudo pacman -S --needed --noconfirm base-devel cmake ninja clang llvm
+      sudo pacman -S --needed --noconfirm base-devel cmake ninja clang llvm \
+        riscv64-linux-gnu-gcc qemu-user-static
     else
       echo "error: unknown Linux package manager." >&2
       echo "install cmake, ninja, LLVM 18+, and a C++23 compiler" >&2
@@ -154,6 +231,7 @@ install_deps() {
     ;;
   Darwin)
     if command -v brew >/dev/null 2>&1; then
+      # homebrew has no riscv64 glibc, so the QEMU tests are skipped
       brew install cmake ninja llvm
       use_homebrew_llvm
     else
