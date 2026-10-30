@@ -1,0 +1,28 @@
+// f32/f64 math, % on floats, casts, and unsigned narrow ints that need
+// zero extension
+
+fun main {
+  let a: f32 = 7.5;
+  let b: f32 = 2.0;
+  cwriteln (a + b) " " (a - b) " " (a * b) " " (a / b) " " (a % b);
+
+  let c: f64 = -7.25;
+  let d: f64 = 2.0;
+  cwriteln (c % d) " " (-c) " " (c < d) " " (c >= d) " " (c == c);
+  cwriteln (a as f64) " " (c as f32) " " (c as i32) " " (a as u8);
+
+  let n: i64 = -3;
+  let u: u32 = 4'000'000'000;
+  cwriteln (n as f64) " " (u as f64) " " (u as f32 > 1.0);
+
+  let x: u8 = 200;
+  let y: u8 = 7;
+  cwriteln (x / y) " " (x % y) " " (x >> 3) " " (x << 1);
+
+  let p: u16 = 60000;
+  let q: i16 = -30000;
+  cwriteln (p / 7) " " (q / 7) " " (q >> 2) " " (p >> 4);
+
+  let s: i8 = -100;
+  cwriteln (s / 3) " " (s % 3) " " (s >> 1) " " (s as u8) " " (s as i64);
+}

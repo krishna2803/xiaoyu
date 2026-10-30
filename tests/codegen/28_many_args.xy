@@ -1,0 +1,31 @@
+// more arguments than registers so the rest go on the stack, with
+// structs passed and returned by value in between
+
+struct pair {
+  a: i64;
+  b: i64;
+}
+
+fun sum10(a: i32, b: i32, c: i32, d: i32, e: i32,
+          f: i32, g: i32, h: i32, i: i32, j: i32) -> i32 {
+  return a + b * 2 + c * 3 + d * 4 + e * 5 + f * 6 + g * 7 + h * 8 + i * 9 +
+         j * 10;
+}
+
+fun mix(a: f64, b: f64, c: f64, d: f64, e: f64, f: f64, g: f64, h: f64,
+        i: f64, j: f64, k: i32) -> f64 {
+  return a + b + c + d + e + f + g + h + i * 10.0 + j * 100.0 + k as f64;
+}
+
+fun join(x: pair, y: i32, z: pair, w: i32) -> pair {
+  return mut pair { x.a + z.a + y as i64, x.b + z.b + w as i64 };
+}
+
+fun main {
+  cwriteln sum10(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+  cwriteln mix(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 0.5, 0.25, 3);
+  let p = join(mut pair { 1, 2 }, 10, mut pair { 100, 200 }, 20);
+  cwriteln p.a " " p.b;
+  let f = sum10;
+  cwriteln f(10, 9, 8, 7, 6, 5, 4, 3, 2, 1);
+}

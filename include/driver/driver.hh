@@ -5,7 +5,7 @@
 
 namespace xiaoyu {
 
-enum class Stage { Lex, Parse, Ir };
+enum class Stage { Lex, Parse, Ir, Asm };
 
 struct Options {
   Stage stage = Stage::Ir;

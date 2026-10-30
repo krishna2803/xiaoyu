@@ -30,6 +30,34 @@ target_compile_options(
     ${XIAOYU_WARNINGS}
 )
 
+file(GLOB_RECURSE XIAOYU_BACKEND_SOURCES CONFIGURE_DEPENDS
+  ${CMAKE_CURRENT_SOURCE_DIR}/ir/*.cc
+  ${CMAKE_CURRENT_SOURCE_DIR}/riscv/*.cc
+)
+
+add_library(
+  xiaoyu_backend
+  ${XIAOYU_BACKEND_SOURCES}
+)
+
+target_link_libraries(
+  xiaoyu_backend
+  PUBLIC
+    xiaoyu_headers
+)
+
+target_compile_features(
+  xiaoyu_backend
+  PUBLIC
+    cxx_std_23
+)
+
+target_compile_options(
+  xiaoyu_backend
+  PRIVATE
+    ${XIAOYU_WARNINGS}
+)
+
 file(GLOB_RECURSE XIAOYU_CODEGEN_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/codegen/*.cc
 )
@@ -94,6 +122,7 @@ target_link_libraries(
   xiaoyu
   PRIVATE
     xiaoyu_codegen
+    xiaoyu_backend
 )
 
 target_compile_features(

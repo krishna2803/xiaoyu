@@ -1,16 +1,16 @@
-# Xiaoyu 小语 Programming Language
+# Xiaoyu (小语)
 
-# Overview
-Xiaoyu is a toy compiler written in C++23 for the Xiaoyu programming language.
-It lexes, parses and type-checks `.xy` programs and emits LLVM IR.
+Xiaoyu is a small compiler for the Xiaoyu programming language, written in
+C++23. It lexes, parses and type-checks `.xy` programs, emits LLVM IR and
+turns that into RISC-V assembly with its own backend.
 
-## NOTE: this project is under development.
+It is still being worked on, so expect rough edges.
 
 # Features
 - Written in C++23
-- Rust like syntax
-- Uses LLVM IR
-- Targets mainly RV64 Architecture
+- Syntax that looks a lot like Rust
+- LLVM IR as the intermediate code
+- RISC-V (rv64) backend written from scratch, no LLVM libraries
 
 See [LANG_REF.md](LANG_REF.md) for the language reference.
 
@@ -18,6 +18,9 @@ See [LANG_REF.md](LANG_REF.md) for the language reference.
 
 Requires CMake 3.22+, a C++23 compiler (Clang or GCC), Ninja or Make, and
 LLVM 18 or newer (development package, with `lli` for running tests).
+Running the RISC-V output also needs clang, a riscv64 glibc
+(`gcc-riscv64-linux-gnu` on Ubuntu, `riscv64-linux-gnu-gcc` on Arch) and
+`qemu-riscv64`.
 
 ```sh
 git clone https://github.com/krishna2803/xiaoyu --recurse-submodules
@@ -48,10 +51,23 @@ cmake --build build
 ./build/xiaoyu --target riscv64-unknown-linux-gnu program.xy
 ./build/xiaoyu --lex program.xy           # token table only
 ./build/xiaoyu --parse program.xy         # parse, then print the token table
+./build/xiaoyu -S program.xy              # writes program.s (RISC-V)
+./build/xiaoyu -S program.ll              # same, starting from LLVM IR
 
 lli program.ll                            # run the IR directly
 clang program.ll -o program && ./program  # or compile it natively
 ```
+
+To run the assembly, link it for riscv64 and start it with QEMU:
+
+```sh
+clang --target=riscv64-linux-gnu -static program.s -o program -lm
+qemu-riscv64 ./program
+```
+
+`-static` puts glibc inside the binary so QEMU doesn't need a riscv64
+dynamic loader, and `-lm` links libm for `fmod` (`%` on floats). On Arch,
+add `--sysroot=/usr/riscv64-linux-gnu` too.
 
 # Testing
 
@@ -69,12 +85,15 @@ Test cases live under `tests/`:
 | `tests/parser/{valid,invalid}` | `--parse` succeeds or reports a syntax error |
 | `tests/sema/invalid` | semantic analysis reports an error |
 | `tests/codegen` | IR is generated, run with `lli`, and compared with the `.out` file (`.in` is stdin) |
+| `tests/codegen` again | `-S` output under QEMU, same `.out` |
+| `tests/backend` | hand-written `.ll` the front end can't produce yet, under QEMU |
 
 # TODO
 - [x] Lexer
 - [x] Parser
 - [x] Semantic analysis
 - [x] LLVM IR generation
+- [x] RISC-V backend
 - [x] Basic Arithmetic and Logical Operators
 - [x] `if` - `else`
 - [x] Arrays

@@ -1,6 +1,5 @@
 # Xiaoyu Language Reference
 
-
 ## A first program
 
 ```xiaoyu
@@ -518,15 +517,20 @@ fun main {
 ## Compiling and running
 
 ```sh
-xiaoyu [--lex | --parse] [--target <triple>] [-o <file>] <file.xy>
+xiaoyu [--lex | --parse | -S] [--target <triple>] [-o <file>] <file.xy>
+xiaoyu -S [-o <file>] <file.ll>
 ```
 
 - With no flags, `xiaoyu` checks the program and writes LLVM IR to
   `<file>.ll` in the current directory.
-- `-o <file>` writes the IR somewhere else. `-o -` prints it to stdout.
+- `-S` goes one step further and writes RISC-V (rv64) assembly to
+  `<file>.s`. This uses xiaoyu's own backend, not LLVM's, and the target
+  defaults to `riscv64-unknown-linux-gnu`. A `.ll` file can be given
+  instead of a `.xy` file to skip the front end.
+- `-o <file>` writes the output somewhere else. `-o -` prints it to stdout.
 - `--target <triple>` generates IR for another target. The triple, the data
   layout, the width of `isize`/`usize` and struct layouts follow that target.
-  The default is the machine running `xiaoyu`.
+  The default is the machine running `xiaoyu`. `-S` only accepts riscv64.
 - `--lex` stops after lexing and prints the token table.
 - `--parse` stops after parsing and prints the token table.
 - Errors are printed as `file:line:col: error: message` and the exit status
@@ -540,13 +544,18 @@ lli program.ll                       # run the IR directly
 clang program.ll -o program          # or build a native executable
 ./program
 
-xiaoyu --target riscv64-unknown-linux-gnu -o program.rv64.ll program.xy
-llc program.rv64.ll -o program.s     # RISC-V assembly
-clang --target=riscv64-unknown-linux-gnu -c program.rv64.ll -o program.o
+xiaoyu -S program.xy                 # program.s
+clang --target=riscv64-linux-gnu -static program.s -o program -lm
+qemu-riscv64 ./program
 ```
 
-The generated IR calls `printf`, `scanf`, `malloc`, `calloc` and `free`
-from the C library, so those names cannot be used for functions.
+`-static` puts glibc inside the binary so QEMU doesn't need a riscv64
+dynamic loader, and `-lm` links libm for `fmod` (`%` on floats).
+On Arch the link line also needs `--sysroot=/usr/riscv64-linux-gnu`.
+
+The generated code calls `printf`, `scanf`, `malloc`, `calloc` and `free`
+from the C library (and `fmod` for `%` on floats), so those names cannot be
+used for functions.
 
 ## Not supported yet
 
