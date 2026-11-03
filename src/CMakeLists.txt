@@ -72,7 +72,11 @@ if(LLVM_LINK_LLVM_DYLIB)
 else()
   llvm_map_components_to_libnames(
     XIAOYU_LLVM_LIBS
+    asmparser
+    asmprinter
+    codegen
     core
+    mc
     support
     target
     targetparser

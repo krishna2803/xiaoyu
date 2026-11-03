@@ -27,6 +27,8 @@ public:
   unsigned pointer_bits() const;
 
   void configure(llvm::Module &module) const;
+  std::optional<std::string> emit_assembly(llvm::Module &module,
+                                           std::string &error) const;
 
 private:
   struct Impl;

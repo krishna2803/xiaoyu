@@ -69,6 +69,23 @@ qemu-riscv64 ./program
 dynamic loader, and `-lm` links libm for `fmod` (`%` on floats). On Arch,
 add `--sysroot=/usr/riscv64-linux-gnu` too.
 
+# Comparing with LLVM's assembly
+
+`--llvm-asm` also writes LLVM's assembly for the same IR:
+
+```sh
+./build/xiaoyu -S --llvm-asm program.xy           # program.s and program.llvm.s
+diff -u program.llvm.s program.s
+diff -u program.llvm.s program.s | bat -l diff    # same, with colours
+diff -y -W 160 program.llvm.s program.s | less    # side by side
+```
+
+Or with `llc`:
+
+```sh
+llc -mtriple=riscv64-unknown-linux-gnu -mattr=+m,+a,+f,+d,+c program.ll -o program.llvm.s
+```
+
 # Testing
 
 ```sh
@@ -76,8 +93,6 @@ add `--sysroot=/usr/riscv64-linux-gnu` too.
 ./run.sh ./build/xiaoyu      # run every .xy test case with the given executable
 ctest --test-dir build --output-on-failure
 ```
-
-Test cases live under `tests/`:
 
 | Directory | Checks |
 |-----------|--------|
@@ -87,6 +102,7 @@ Test cases live under `tests/`:
 | `tests/codegen` | IR is generated, run with `lli`, and compared with the `.out` file (`.in` is stdin) |
 | `tests/codegen` again | `-S` output under QEMU, same `.out` |
 | `tests/backend` | hand-written `.ll` the front end can't produce yet, under QEMU |
+| both, `--llvm-asm` | LLVM's assembly prints the same thing |
 
 # TODO
 - [x] Lexer

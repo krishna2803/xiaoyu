@@ -527,6 +527,8 @@ xiaoyu -S [-o <file>] <file.ll>
   `<file>.s`. This uses xiaoyu's own backend, not LLVM's, and the target
   defaults to `riscv64-unknown-linux-gnu`. A `.ll` file can be given
   instead of a `.xy` file to skip the front end.
+- `--llvm-asm` (with `-S`) also writes LLVM's assembly for the same IR to
+  `<file>.llvm.s`.
 - `-o <file>` writes the output somewhere else. `-o -` prints it to stdout.
 - `--target <triple>` generates IR for another target. The triple, the data
   layout, the width of `isize`/`usize` and struct layouts follow that target.

@@ -17,4 +17,8 @@ std::optional<std::string> generate_ir(const Program &program,
                                        std::string_view source_name,
                                        std::string &error);
 
+// llvm's own asm for some ir text, only used by --llvm-asm
+std::optional<std::string>
+llvm_assembly(std::string_view ir, const Target &target, std::string &error);
+
 } // namespace xiaoyu

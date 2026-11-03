@@ -12,6 +12,7 @@ struct Options {
   std::string input;
   std::string output;
   std::string target;
+  bool llvm_asm = false;
   bool help = false;
 };
 
