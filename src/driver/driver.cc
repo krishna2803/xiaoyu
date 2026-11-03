@@ -65,6 +65,15 @@ bool write_output(const std::string &path, const std::string &text) {
   return true;
 }
 
+// prog.xy -> prog.llvm.s, or out.s -> out.llvm.s when -o is given
+std::string llvm_output_path(const Options &options) {
+  bool to_file = !options.output.empty() && options.output != "-";
+  std::filesystem::path path =
+      to_file ? std::filesystem::path(options.output)
+              : std::filesystem::path(options.input).filename();
+  return path.replace_extension(".llvm.s").string();
+}
+
 std::optional<std::string> lower_to_riscv(const std::string &ir,
                                           std::string_view origin) {
   std::string error;
@@ -80,17 +89,38 @@ std::optional<std::string> lower_to_riscv(const std::string &ir,
   return assembly;
 }
 
+// -S output, plus llvm's version with --llvm-asm
+int write_assembly(const std::string &ir, const Options &options,
+                   const Target &target) {
+  std::optional<std::string> assembly = lower_to_riscv(ir, options.input);
+  if (!assembly || !write_output(output_path(options), *assembly)) {
+    return 1;
+  }
+  if (!options.llvm_asm) {
+    return 0;
+  }
+  std::string error;
+  std::optional<std::string> reference = llvm_assembly(ir, target, error);
+  if (!reference) {
+    report("llvm could not compile the IR:\n" + error);
+    return 1;
+  }
+  return write_output(llvm_output_path(options), *reference) ? 0 : 1;
+}
+
 } // namespace
 
 void print_usage() {
-  std::cerr << "Usage: xiaoyu [--lex | --parse | -S] [--target <triple>] "
-               "[-o <file>] <file.xy>\n"
-               "       xiaoyu -S [-o <file>] <file.ll>\n"
+  std::cerr << "Usage: xiaoyu [--lex | --parse | -S [--llvm-asm]] "
+               "[--target <triple>] [-o <file>] <file.xy>\n"
+               "       xiaoyu -S [--llvm-asm] [-o <file>] <file.ll>\n"
                "\n"
                "  --lex              print the token table and stop\n"
                "  --parse            parse, then print the token table\n"
                "  -S                 write RISC-V (rv64) assembly instead of "
                "LLVM IR\n"
+               "  --llvm-asm         with -S, also write LLVM's assembly to "
+               "<file>.llvm.s\n"
                "  --target <triple>  generate IR for <triple> (default: host, "
                "riscv64 with -S)\n"
                "  -o <file>          write the output to <file> ('-' for "
@@ -115,6 +145,8 @@ std::optional<Options> parse_options(int argc, char **argv) {
       options.stage = Stage::Parse;
     } else if (arg == "-S") {
       options.stage = Stage::Asm;
+    } else if (arg == "--llvm-asm") {
+      options.llvm_asm = true;
     } else if (arg == "-o" || arg == "--target") {
       const char *next = i + 1 < argc ? argv[++i] : nullptr;
       if (next == nullptr) {
@@ -134,6 +166,10 @@ std::optional<Options> parse_options(int argc, char **argv) {
   }
   if (options.input.empty()) {
     print_usage();
+    return std::nullopt;
+  }
+  if (options.llvm_asm && options.stage != Stage::Asm) {
+    report("--llvm-asm needs -S");
     return std::nullopt;
   }
   if (options.stage == Stage::Asm) {
@@ -163,9 +199,13 @@ int run(const Options &options) {
     return 1;
   }
   if (is_ir_file(options.input)) {
-    std::optional<std::string> assembly =
-        lower_to_riscv(*source, options.input);
-    return assembly && write_output(output_path(options), *assembly) ? 0 : 1;
+    std::string error;
+    std::optional<Target> target = Target::create(options.target, error);
+    if (!target) {
+      report(error);
+      return 1;
+    }
+    return write_assembly(*source, options, *target);
   }
 
   LexResult lexed = Lexer(*source, options.input).tokenize();
@@ -210,10 +250,7 @@ int run(const Options &options) {
     return 1;
   }
   if (options.stage == Stage::Asm) {
-    ir = lower_to_riscv(*ir, options.input);
-    if (!ir) {
-      return 1;
-    }
+    return write_assembly(*ir, options, *target);
   }
   return write_output(output_path(options), *ir) ? 0 : 1;
 }
