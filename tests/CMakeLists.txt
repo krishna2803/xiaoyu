@@ -105,7 +105,8 @@ if(NOT XIAOYU_QEMU OR NOT XIAOYU_RISCV_CC_PATH)
 endif()
 
 set(XIAOYU_ASM_DIR ${CMAKE_BINARY_DIR}/asm)
-file(MAKE_DIRECTORY ${XIAOYU_ASM_DIR})
+set(XIAOYU_LLVM_ASM_DIR ${CMAKE_BINARY_DIR}/asm-llvm)
+file(MAKE_DIRECTORY ${XIAOYU_ASM_DIR} ${XIAOYU_LLVM_ASM_DIR})
 
 file(GLOB RISCV_FILES
   ${CMAKE_CURRENT_SOURCE_DIR}/codegen/*.xy
@@ -127,6 +128,19 @@ foreach(sample ${RISCV_FILES})
       -DSYSROOT=${riscv_sysroot}
       -DSOURCE=${sample}
       -DOUTPUT_DIR=${XIAOYU_ASM_DIR}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/run_riscv_test.cmake
+  )
+  # llvm's asm for the same ir has to print the same thing
+  add_test(
+    NAME llvm_${prefix}_${name}
+    COMMAND ${CMAKE_COMMAND}
+      -DXIAOYU=$<TARGET_FILE:xiaoyu>
+      -DCC=${XIAOYU_RISCV_CC_PATH}
+      -DQEMU=${XIAOYU_QEMU}
+      -DSYSROOT=${riscv_sysroot}
+      -DSOURCE=${sample}
+      -DOUTPUT_DIR=${XIAOYU_LLVM_ASM_DIR}
+      -DLLVM_ASM=ON
       -P ${CMAKE_CURRENT_SOURCE_DIR}/run_riscv_test.cmake
   )
 endforeach()
