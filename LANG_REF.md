@@ -517,8 +517,8 @@ fun main {
 ## Compiling and running
 
 ```sh
-xiaoyu [--lex | --parse | -S] [--target <triple>] [-o <file>] <file.xy>
-xiaoyu -S [-o <file>] <file.ll>
+xiaoyu [--lex | --parse | --opt | -S [--llvm-asm]] [--target <triple>] [-o <file>] <file.xy>
+xiaoyu [--opt | -S [--llvm-asm]] [-o <file>] <file.ll>
 ```
 
 - With no flags, `xiaoyu` checks the program and writes LLVM IR to
@@ -527,6 +527,8 @@ xiaoyu -S [-o <file>] <file.ll>
   `<file>.s`. This uses xiaoyu's own backend, not LLVM's, and the target
   defaults to `riscv64-unknown-linux-gnu`. A `.ll` file can be given
   instead of a `.xy` file to skip the front end.
+- `--opt` reads the IR back in, runs xiaoyu's optimisation passes over it
+  and writes the result to `<file>.opt.ll`. Works on `.ll` files too.
 - `--llvm-asm` (with `-S`) also writes LLVM's assembly for the same IR to
   `<file>.llvm.s`.
 - `-o <file>` writes the output somewhere else. `-o -` prints it to stdout.

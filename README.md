@@ -28,7 +28,7 @@ cd xiaoyu
 ./run.sh
 ```
 
-Manual:
+Or by hand:
 
 ```sh
 cmake -G Ninja -S . -B build \
@@ -53,6 +53,7 @@ cmake --build build
 ./build/xiaoyu --parse program.xy         # parse, then print the token table
 ./build/xiaoyu -S program.xy              # writes program.s (RISC-V)
 ./build/xiaoyu -S program.ll              # same, starting from LLVM IR
+./build/xiaoyu --opt program.xy           # program.opt.ll, IR after the optim passes
 
 lli program.ll                            # run the IR directly
 clang program.ll -o program && ./program  # or compile it natively
@@ -68,6 +69,25 @@ qemu-riscv64 ./program
 `-static` puts glibc inside the binary so QEMU doesn't need a riscv64
 dynamic loader, and `-lm` links libm for `fmod` (`%` on floats). On Arch,
 add `--sysroot=/usr/riscv64-linux-gnu` too.
+
+# Optimisation passes
+
+Passes live in `src/optim`, one file each, and work on the IR from
+`include/ir/ir.hh`. A pass derives from `optim::Pass` (or
+`optim::FunctionPass` for one function at a time), changes the IR in
+place and returns whether anything changed:
+
+```cpp
+class Dce : public optim::FunctionPass {
+public:
+  std::string_view name() const override { return "dce"; }
+
+protected:
+  bool run_on(ir::Function &function) override;
+};
+```
+
+`optim::default_pipeline()` lists what `-S` and `--opt` run. Empty for now.
 
 # Comparing with LLVM's assembly
 
@@ -103,6 +123,7 @@ ctest --test-dir build --output-on-failure
 | `tests/codegen` again | `-S` output under QEMU, same `.out` |
 | `tests/backend` | hand-written `.ll` the front end can't produce yet, under QEMU |
 | both, `--llvm-asm` | LLVM's assembly prints the same thing |
+| both, `--opt` | optimised IR still runs under `lli` |
 
 # TODO
 - [x] Lexer
@@ -110,6 +131,7 @@ ctest --test-dir build --output-on-failure
 - [x] Semantic analysis
 - [x] LLVM IR generation
 - [x] RISC-V backend
+- [ ] Optimisation passes
 - [x] Basic Arithmetic and Logical Operators
 - [x] `if` - `else`
 - [x] Arrays
