@@ -72,6 +72,7 @@ public:
 
   // named structs can be used before their body shows up in the file
   Type *named_struct(const std::string &name);
+  const std::map<std::string, Type *> &named_structs() const { return named_; }
 
 private:
   Type *make(Type type);
