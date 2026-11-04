@@ -32,6 +32,7 @@ target_compile_options(
 
 file(GLOB_RECURSE XIAOYU_BACKEND_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/ir/*.cc
+  ${CMAKE_CURRENT_SOURCE_DIR}/optim/*.cc
   ${CMAKE_CURRENT_SOURCE_DIR}/riscv/*.cc
 )
 
