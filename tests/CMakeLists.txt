@@ -82,6 +82,29 @@ foreach(sample ${CODEGEN_FILES})
   )
 endforeach()
 
+# --opt: read the ir back, run the passes, print it again. lli has to run
+# the result like the original
+set(XIAOYU_OPT_DIR ${CMAKE_BINARY_DIR}/opt)
+file(MAKE_DIRECTORY ${XIAOYU_OPT_DIR})
+
+file(GLOB OPTIM_FILES
+  ${CMAKE_CURRENT_SOURCE_DIR}/codegen/*.xy
+  ${CMAKE_CURRENT_SOURCE_DIR}/backend/*.ll
+)
+foreach(sample ${OPTIM_FILES})
+  get_filename_component(name "${sample}" NAME_WE)
+  add_test(
+    NAME optim_${name}
+    COMMAND ${CMAKE_COMMAND}
+      -DXIAOYU=$<TARGET_FILE:xiaoyu>
+      -DLLI=${XIAOYU_LLI}
+      -DFLAGS=--opt
+      -DSOURCE=${sample}
+      -DOUTPUT_DIR=${XIAOYU_OPT_DIR}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/run_codegen_test.cmake
+  )
+endforeach()
+
 # same programs through -S, linked with clang for riscv64 and run under
 # QEMU. tests/backend has .ll files the front end can't produce
 set(XIAOYU_RISCV_CC clang CACHE STRING

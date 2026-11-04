@@ -1,11 +1,14 @@
-// argument parsing and the lex -> parse -> sema -> ir -> asm pipeline
+// argument parsing and the lex -> parse -> sema -> ir -> optim -> asm
+// pipeline
 
 #include "driver/driver.hh"
 
 #include "codegen/codegen.hh"
 #include "codegen/target.hh"
+#include "ir/printer.hh"
 #include "ir/reader.hh"
 #include "lexer/lexer.hh"
+#include "optim/optim.hh"
 #include "parser/parser.hh"
 #include "riscv/riscv.hh"
 #include "sema/sema.hh"
@@ -48,7 +51,9 @@ std::string output_path(const Options &options) {
   }
   return std::filesystem::path(options.input)
       .filename()
-      .replace_extension(options.stage == Stage::Asm ? ".s" : ".ll")
+      .replace_extension(options.stage == Stage::Asm   ? ".s"
+                         : options.stage == Stage::Opt ? ".opt.ll"
+                                                       : ".ll")
       .string();
 }
 
@@ -74,19 +79,39 @@ std::string llvm_output_path(const Options &options) {
   return path.replace_extension(".llvm.s").string();
 }
 
-std::optional<std::string> lower_to_riscv(const std::string &ir,
-                                          std::string_view origin) {
+// .ll text into ir::Module, then the passes
+std::unique_ptr<ir::Module> optimize(const std::string &ir,
+                                     std::string_view origin) {
   std::string error;
   std::unique_ptr<ir::Module> module = ir::read_module(ir, error);
   if (!module) {
     report(std::string(origin) + ": " + error);
+    return nullptr;
+  }
+  optim::default_pipeline().run(*module);
+  return module;
+}
+
+std::optional<std::string> lower_to_riscv(const std::string &ir,
+                                          std::string_view origin) {
+  std::unique_ptr<ir::Module> module = optimize(ir, origin);
+  if (!module) {
     return std::nullopt;
   }
+  std::string error;
   std::optional<std::string> assembly = riscv::emit_assembly(*module, error);
   if (!assembly) {
     report(std::string(origin) + ": riscv backend: " + error);
   }
   return assembly;
+}
+
+int write_optimized(const std::string &ir, const Options &options) {
+  std::unique_ptr<ir::Module> module = optimize(ir, options.input);
+  if (!module) {
+    return 1;
+  }
+  return write_output(output_path(options), ir::print_module(*module)) ? 0 : 1;
 }
 
 // -S output, plus llvm's version with --llvm-asm
@@ -111,12 +136,15 @@ int write_assembly(const std::string &ir, const Options &options,
 } // namespace
 
 void print_usage() {
-  std::cerr << "Usage: xiaoyu [--lex | --parse | -S [--llvm-asm]] "
+  std::cerr << "Usage: xiaoyu [--lex | --parse | --opt | -S [--llvm-asm]] "
                "[--target <triple>] [-o <file>] <file.xy>\n"
-               "       xiaoyu -S [--llvm-asm] [-o <file>] <file.ll>\n"
+               "       xiaoyu [--opt | -S [--llvm-asm]] [-o <file>] "
+               "<file.ll>\n"
                "\n"
                "  --lex              print the token table and stop\n"
                "  --parse            parse, then print the token table\n"
+               "  --opt              run the optim passes and write the "
+               "IR to <file>.opt.ll\n"
                "  -S                 write RISC-V (rv64) assembly instead of "
                "LLVM IR\n"
                "  --llvm-asm         with -S, also write LLVM's assembly to "
@@ -128,7 +156,9 @@ void print_usage() {
                "\n"
                "Without any of these, xiaoyu writes LLVM IR to <file>.ll. "
                "With -S it\n"
-               "writes <file>.s, and a .ll input skips the front end.\n";
+               "writes <file>.s, and a .ll input skips the front end. -S "
+               "runs the optim\n"
+               "passes too.\n";
 }
 
 std::optional<Options> parse_options(int argc, char **argv) {
@@ -143,6 +173,8 @@ std::optional<Options> parse_options(int argc, char **argv) {
       options.stage = Stage::Lex;
     } else if (arg == "--parse") {
       options.stage = Stage::Parse;
+    } else if (arg == "--opt") {
+      options.stage = Stage::Opt;
     } else if (arg == "-S") {
       options.stage = Stage::Asm;
     } else if (arg == "--llvm-asm") {
@@ -180,8 +212,9 @@ std::optional<Options> parse_options(int argc, char **argv) {
       return std::nullopt;
     }
   }
-  if (is_ir_file(options.input) && options.stage != Stage::Asm) {
-    report("a .ll input needs -S");
+  if (is_ir_file(options.input) && options.stage != Stage::Asm &&
+      options.stage != Stage::Opt) {
+    report("a .ll input needs -S or --opt");
     return std::nullopt;
   }
   return options;
@@ -197,6 +230,9 @@ int run(const Options &options) {
   if (!source) {
     report("could not open file '" + options.input + "'");
     return 1;
+  }
+  if (is_ir_file(options.input) && options.stage == Stage::Opt) {
+    return write_optimized(*source, options);
   }
   if (is_ir_file(options.input)) {
     std::string error;
@@ -251,6 +287,9 @@ int run(const Options &options) {
   }
   if (options.stage == Stage::Asm) {
     return write_assembly(*ir, options, *target);
+  }
+  if (options.stage == Stage::Opt) {
+    return write_optimized(*ir, options);
   }
   return write_output(output_path(options), *ir) ? 0 : 1;
 }

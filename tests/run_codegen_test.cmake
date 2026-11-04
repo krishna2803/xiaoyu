@@ -1,13 +1,14 @@
 # Compiles SOURCE to LLVM IR in OUTPUT_DIR, runs it with LLI and compares its
 # stdout against the `.out` file next to SOURCE. A `.in` file, if present, is
-# fed to the program's stdin.
+# fed to the program's stdin. FLAGS goes to xiaoyu as is (`--opt` for the
+# optim tests).
 
 get_filename_component(name ${SOURCE} NAME_WE)
 get_filename_component(dir ${SOURCE} DIRECTORY)
 set(ir ${OUTPUT_DIR}/${name}.ll)
 
 execute_process(
-  COMMAND ${XIAOYU} -o ${ir} ${SOURCE}
+  COMMAND ${XIAOYU} ${FLAGS} -o ${ir} ${SOURCE}
   RESULT_VARIABLE status
   ERROR_VARIABLE errors
 )
