@@ -5,7 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <format>
-#include <print>
+#include <iostream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -591,14 +591,16 @@ void print_token_table(const std::vector<Token> &tokens) {
     tok_w = std::max(tok_w, to_string(token.kind).size());
   }
 
-  std::println("{}{:<{}}{}  {}{:<{}}{}  {}{}{}", colours::kCyan, "Token", lex_w,
-               colours::kReset, colours::kCyan, "Token_Type", tok_w,
-               colours::kReset, colours::kCyan, "Loc", colours::kReset);
+  std::cout << std::format("{}{:<{}}{}  {}{:<{}}{}  {}{}{}\n", colours::kCyan,
+                           "Token", lex_w, colours::kReset, colours::kCyan,
+                           "Token_Type", tok_w, colours::kReset, colours::kCyan,
+                           "Loc", colours::kReset);
   for (const auto &token : tokens) {
-    std::println("{}{:<{}}{}  {}{:<{}}{}  {}{}:{}{}", colours::kGreen,
-                 token.lexeme, lex_w, colours::kReset, colours::kYellow,
-                 to_string(token.kind), tok_w, colours::kReset, colours::kBlue,
-                 token.location.line, token.location.column, colours::kReset);
+    std::cout << std::format(
+        "{}{:<{}}{}  {}{:<{}}{}  {}{}:{}{}\n", colours::kGreen, token.lexeme,
+        lex_w, colours::kReset, colours::kYellow, to_string(token.kind), tok_w,
+        colours::kReset, colours::kBlue, token.location.line,
+        token.location.column, colours::kReset);
   }
 }
 } // namespace xiaoyu
