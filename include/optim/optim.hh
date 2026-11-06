@@ -1,5 +1,5 @@
 // base classes for the optimisation passes, a pass changes the ir in
-// place. each pass gets its own file in src/optim, none yet
+// place. doesn't know about any pass, pipeline.cc picks those
 
 #pragma once
 
@@ -48,8 +48,5 @@ public:
 private:
   std::vector<std::unique_ptr<Pass>> passes_;
 };
-
-// what -S and --opt run, empty for now
-PassManager default_pipeline();
 
 } // namespace xiaoyu::optim

@@ -26,6 +26,4 @@ bool PassManager::run(ir::Module &module) {
   return changed;
 }
 
-PassManager default_pipeline() { return PassManager{}; }
-
 } // namespace xiaoyu::optim

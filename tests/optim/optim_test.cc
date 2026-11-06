@@ -108,7 +108,3 @@ TEST(Optim, OutputIsStillValidIr) {
   EXPECT_NE(text.find("%1 = mul i32 %0, 2\n  ret i32 %1"), std::string::npos)
       << text;
 }
-
-TEST(Optim, DefaultPipelineIsEmptyForNow) {
-  EXPECT_TRUE(xiaoyu::optim::default_pipeline().passes().empty());
-}
