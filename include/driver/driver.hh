@@ -13,6 +13,7 @@ struct Options {
   std::string output;
   std::string target;
   bool llvm_asm = false;
+  bool optimize = true;
   bool help = false;
 };
 

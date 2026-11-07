@@ -8,7 +8,7 @@
 #include "ir/printer.hh"
 #include "ir/reader.hh"
 #include "lexer/lexer.hh"
-#include "optim/optim.hh"
+#include "optim/pipeline.hh"
 #include "parser/parser.hh"
 #include "riscv/riscv.hh"
 #include "sema/sema.hh"
@@ -81,33 +81,35 @@ std::string llvm_output_path(const Options &options) {
 
 // .ll text into ir::Module, then the passes
 std::unique_ptr<ir::Module> optimize(const std::string &ir,
-                                     std::string_view origin) {
+                                     const Options &options) {
   std::string error;
   std::unique_ptr<ir::Module> module = ir::read_module(ir, error);
   if (!module) {
-    report(std::string(origin) + ": " + error);
+    report(options.input + ": " + error);
     return nullptr;
   }
-  optim::default_pipeline().run(*module);
+  if (options.optimize) {
+    optim::default_pipeline().run(*module);
+  }
   return module;
 }
 
 std::optional<std::string> lower_to_riscv(const std::string &ir,
-                                          std::string_view origin) {
-  std::unique_ptr<ir::Module> module = optimize(ir, origin);
+                                          const Options &options) {
+  std::unique_ptr<ir::Module> module = optimize(ir, options);
   if (!module) {
     return std::nullopt;
   }
   std::string error;
   std::optional<std::string> assembly = riscv::emit_assembly(*module, error);
   if (!assembly) {
-    report(std::string(origin) + ": riscv backend: " + error);
+    report(options.input + ": riscv backend: " + error);
   }
   return assembly;
 }
 
 int write_optimized(const std::string &ir, const Options &options) {
-  std::unique_ptr<ir::Module> module = optimize(ir, options.input);
+  std::unique_ptr<ir::Module> module = optimize(ir, options);
   if (!module) {
     return 1;
   }
@@ -117,7 +119,7 @@ int write_optimized(const std::string &ir, const Options &options) {
 // -S output, plus llvm's version with --llvm-asm
 int write_assembly(const std::string &ir, const Options &options,
                    const Target &target) {
-  std::optional<std::string> assembly = lower_to_riscv(ir, options.input);
+  std::optional<std::string> assembly = lower_to_riscv(ir, options);
   if (!assembly || !write_output(output_path(options), *assembly)) {
     return 1;
   }
@@ -145,6 +147,8 @@ void print_usage() {
                "  --parse            parse, then print the token table\n"
                "  --opt              run the optim passes and write the "
                "IR to <file>.opt.ll\n"
+               "  -O0                skip the optim passes (for --opt and "
+               "-S)\n"
                "  -S                 write RISC-V (rv64) assembly instead of "
                "LLVM IR\n"
                "  --llvm-asm         with -S, also write LLVM's assembly to "
@@ -173,6 +177,8 @@ std::optional<Options> parse_options(int argc, char **argv) {
       options.stage = Stage::Lex;
     } else if (arg == "--parse") {
       options.stage = Stage::Parse;
+    } else if (arg == "-O0") {
+      options.optimize = false;
     } else if (arg == "--opt") {
       options.stage = Stage::Opt;
     } else if (arg == "-S") {

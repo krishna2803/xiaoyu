@@ -16,11 +16,11 @@ See [LANG_REF.md](LANG_REF.md) for the language reference.
 
 # Building
 
-Requires CMake 3.22+, a C++23 compiler (Clang or GCC), Ninja or Make, and
-LLVM 18 or newer (development package, with `lli` for running tests).
-Running the RISC-V output also needs clang, a riscv64 glibc
-(`gcc-riscv64-linux-gnu` on Ubuntu, `riscv64-linux-gnu-gcc` on Arch) and
-`qemu-riscv64`.
+You need CMake 3.22+, a C++23 compiler (Clang or GCC), Ninja or Make, and
+LLVM 18 or newer with its development headers and `lli`. To run the RISC-V
+output you also need clang, a riscv64 glibc (`gcc-riscv64-linux-gnu` on
+Ubuntu, `riscv64-linux-gnu-gcc` on Arch) and `qemu-riscv64`. `run.sh`
+installs whatever is missing.
 
 ```sh
 git clone https://github.com/krishna2803/xiaoyu --recurse-submodules
@@ -87,7 +87,37 @@ protected:
 };
 ```
 
-`optim::default_pipeline()` lists what `-S` and `--opt` run. Empty for now.
+`optim::default_pipeline()` in `src/optim/pipeline.cc` lists what `-S` and
+`--opt` run, `-O0` skips it. So far:
+
+- `dce`: removes unreachable blocks, write-only locals and unused values.
+  Calls always stay.
+
+## Comparing with LLVM
+
+Run LLVM's `opt` on the same IR and diff:
+
+```sh
+./build/xiaoyu program.xy                          # program.ll, nothing removed
+./build/xiaoyu --opt program.xy                    # program.opt.ll, after dce
+opt -S -passes=adce program.ll -o program.adce.ll  # LLVM's version
+diff -u program.adce.ll program.opt.ll
+```
+
+`adce` is the closest match. LLVM leaves unreachable blocks to
+`simplifycfg` and write-only locals to `dse`, so
+`-passes='adce,dse,simplifycfg'` gets closer.
+
+Same for the assembly:
+
+```sh
+./build/xiaoyu -S -O0 -o program.O0.s program.xy   # no passes
+./build/xiaoyu -S program.xy                       # with dce
+diff -u program.O0.s program.s
+
+./build/xiaoyu -S --llvm-asm program.adce.ll       # both backends on LLVM's output
+diff -u program.adce.llvm.s program.adce.s
+```
 
 # Comparing with LLVM's assembly
 
@@ -124,6 +154,9 @@ ctest --test-dir build --output-on-failure
 | `tests/backend` | hand-written `.ll` the front end can't produce yet, under QEMU |
 | both, `--llvm-asm` | LLVM's assembly prints the same thing |
 | both, `--opt` | optimised IR still runs under `lli` |
+| `tests/abi` | calls with more arguments than registers, half built by xiaoyu and half by LLVM |
+| `tests/riscv/args_test.cc` | which register or stack slot each argument lands in |
+| `tests/optim/dce_test.cc` | what `dce` removes and what it has to keep |
 
 # TODO
 - [x] Lexer
@@ -131,7 +164,8 @@ ctest --test-dir build --output-on-failure
 - [x] Semantic analysis
 - [x] LLVM IR generation
 - [x] RISC-V backend
-- [ ] Optimisation passes
+- [x] Dead code elimination
+- [ ] More optimisation passes
 - [x] Basic Arithmetic and Logical Operators
 - [x] `if` - `else`
 - [x] Arrays

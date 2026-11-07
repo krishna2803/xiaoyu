@@ -167,3 +167,42 @@ foreach(sample ${RISCV_FILES})
       -P ${CMAKE_CURRENT_SOURCE_DIR}/run_riscv_test.cmake
   )
 endforeach()
+
+# tests/abi: calls with more arguments than registers, half compiled by
+# xiaoyu and half by llvm, linked together
+foreach(combo xiaoyu:xiaoyu xiaoyu:llvm llvm:xiaoyu)
+  string(REPLACE ":" ";" sides ${combo})
+  list(GET sides 0 main_from)
+  list(GET sides 1 lib_from)
+  add_test(
+    NAME abi_main_${main_from}_lib_${lib_from}
+    COMMAND ${CMAKE_COMMAND}
+      -DXIAOYU=$<TARGET_FILE:xiaoyu>
+      -DCC=${XIAOYU_RISCV_CC_PATH}
+      -DQEMU=${XIAOYU_QEMU}
+      -DSYSROOT=${riscv_sysroot}
+      -DDIR=${CMAKE_CURRENT_SOURCE_DIR}/abi
+      -DMAIN_FROM=${main_from}
+      -DLIB_FROM=${lib_from}
+      -DOUTPUT_DIR=${CMAKE_BINARY_DIR}/abi/${main_from}_${lib_from}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/run_abi_test.cmake
+  )
+endforeach()
+
+# dce has to remove the write-only local in 31_dead_code, and -O0 keeps it
+add_test(
+  NAME dce_removes_dead_locals
+  COMMAND $<TARGET_FILE:xiaoyu> --opt -o -
+    ${CMAKE_CURRENT_SOURCE_DIR}/codegen/31_dead_code.xy
+)
+set_tests_properties(dce_removes_dead_locals PROPERTIES
+  FAIL_REGULAR_EXPRESSION "never_read|overwritten|unused_sum|loop.end"
+)
+add_test(
+  NAME dce_off_with_O0
+  COMMAND $<TARGET_FILE:xiaoyu> --opt -O0 -o -
+    ${CMAKE_CURRENT_SOURCE_DIR}/codegen/31_dead_code.xy
+)
+set_tests_properties(dce_off_with_O0 PROPERTIES
+  PASS_REGULAR_EXPRESSION "%never_read = alloca"
+)
