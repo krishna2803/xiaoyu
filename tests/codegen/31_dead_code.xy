@@ -1,0 +1,40 @@
+// unused and write-only locals, results nobody reads, code after a
+// return. dce removes it, output stays the same
+
+fun square(x: i32) -> i32 {
+  let never_read = x * 100;
+  let mut overwritten = 1;
+  overwritten = 2;
+  overwritten = 3;
+  return x * x;
+}
+
+fun first_even(limit: i32) -> i32 {
+  let mut i = 1;
+  loop {
+    if i % 2 == 0 {
+      return i;
+    }
+    if i > limit {
+      return -1;
+    }
+    i += 1;
+  }
+}
+
+fun pick(n: i32) -> ref byte {
+  match n {
+    0 { return "zero"; }
+    _ { return "other"; }
+  }
+}
+
+fun main {
+  let a = 6;
+  let unused_sum = a + 1;
+  let unused_flag = a > 3 && a < 10;
+  a * 2;
+  square(a);
+  let kept = square(a) + first_even(5);
+  cwriteln kept " " pick(0) " " pick(a);
+}
