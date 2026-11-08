@@ -43,7 +43,7 @@ cmake -G Ninja -S . -B build \
 cmake --build build
 ```
 
-# Usage
+# Using it
 
 ```sh
 ./build/xiaoyu program.xy                 # writes program.ll
@@ -88,8 +88,12 @@ protected:
 ```
 
 `optim::default_pipeline()` in `src/optim/pipeline.cc` lists what `-S` and
-`--opt` run, `-O0` skips it. So far:
+`--opt` run, repeated until nothing changes. `-O0` skips it,
+`--passes=constfold,dce` runs only those, in that order:
 
+- `constfold`: folds constant expressions, simple algebra (`x + 0`,
+  `x * 1`) and branches on constants. Anything that can't be
+  reproduced exactly at runtime (division by zero, NaN) is left alone.
 - `dce`: removes unreachable blocks, write-only locals and unused values.
   Calls always stay.
 
@@ -104,9 +108,15 @@ opt -S -passes=adce program.ll -o program.adce.ll  # LLVM's version
 diff -u program.adce.ll program.opt.ll
 ```
 
-`adce` is the closest match. LLVM leaves unreachable blocks to
-`simplifycfg` and write-only locals to `dse`, so
-`-passes='adce,dse,simplifycfg'` gets closer.
+Matching LLVM passes: `constfold` → `instsimplify`, `dce` → `adce`.
+
+One pass at a time:
+
+```sh
+./build/xiaoyu --opt --passes=constfold,dce program.xy
+opt -S -passes='instsimplify,simplifycfg,adce' program.ll -o program.llvm.ll
+diff -u program.llvm.ll program.opt.ll
+```
 
 Same for the assembly:
 
