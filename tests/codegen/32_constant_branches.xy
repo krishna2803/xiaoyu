@@ -1,0 +1,37 @@
+// branches known at compile time: constant conditions, a match on a
+// literal, a loop that never runs, logic on literals
+
+fun describe(n: i32) -> ref byte {
+  if 2 > 3 {
+    return "never";
+  } elif 1 == 1 {
+    return n > 0 ? "positive" : "not positive";
+  } else {
+    return "also never";
+  }
+}
+
+fun main {
+  match 3 {
+    1 { cwriteln "one"; }
+    3 { cwriteln "three"; }
+    _ { cwriteln "other"; }
+  }
+
+  let mut runs = 0;
+  loop until true {
+    runs += 1;
+  }
+
+  let both = true && false;
+  let either = false || true;
+  let picked = 1 < 2 ? 10 : 20;
+  let ratio: f64 = 1.0 / 4.0;
+  let wide = (200u8 as i32) * 3;
+
+  cwriteln describe(5) " " describe(-5);
+  cwriteln runs " " both " " either " " picked " " ratio " " wide;
+  if (-7) / 2 == -3 && (-7) % 2 == -1 {
+    cwriteln "truncating division";
+  }
+}
