@@ -1,11 +1,15 @@
 # Compiles SOURCE to LLVM IR in OUTPUT_DIR, runs it with LLI and compares its
 # stdout against the `.out` file next to SOURCE. A `.in` file, if present, is
 # fed to the program's stdin. FLAGS goes to xiaoyu as is (`--opt` for the
-# optim tests).
+# optim tests), PASSES picks the passes with --passes.
 
 get_filename_component(name ${SOURCE} NAME_WE)
 get_filename_component(dir ${SOURCE} DIRECTORY)
 set(ir ${OUTPUT_DIR}/${name}.ll)
+
+if(PASSES)
+  list(APPEND FLAGS --passes=${PASSES})
+endif()
 
 execute_process(
   COMMAND ${XIAOYU} ${FLAGS} -o ${ir} ${SOURCE}

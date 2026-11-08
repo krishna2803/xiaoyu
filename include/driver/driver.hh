@@ -14,6 +14,7 @@ struct Options {
   std::string target;
   bool llvm_asm = false;
   bool optimize = true;
+  std::string passes;
   bool help = false;
 };
 

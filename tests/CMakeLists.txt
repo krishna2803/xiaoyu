@@ -105,6 +105,26 @@ foreach(sample ${OPTIM_FILES})
   )
 endforeach()
 
+# every pass on its own too, so a broken pass fails under its own name
+set(XIAOYU_PASSES constfold dce)
+foreach(pass ${XIAOYU_PASSES})
+  file(MAKE_DIRECTORY ${XIAOYU_OPT_DIR}/${pass})
+  foreach(sample ${OPTIM_FILES})
+    get_filename_component(name "${sample}" NAME_WE)
+    add_test(
+      NAME optim_${pass}_${name}
+      COMMAND ${CMAKE_COMMAND}
+        -DXIAOYU=$<TARGET_FILE:xiaoyu>
+        -DLLI=${XIAOYU_LLI}
+        -DFLAGS=--opt
+        -DPASSES=${pass}
+        -DSOURCE=${sample}
+        -DOUTPUT_DIR=${XIAOYU_OPT_DIR}/${pass}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run_codegen_test.cmake
+    )
+  endforeach()
+endforeach()
+
 # same programs through -S, linked with clang for riscv64 and run under
 # QEMU. tests/backend has .ll files the front end can't produce
 set(XIAOYU_RISCV_CC clang CACHE STRING

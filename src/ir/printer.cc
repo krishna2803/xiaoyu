@@ -8,6 +8,7 @@
 #include <format>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace xiaoyu::ir {
 namespace {
@@ -303,11 +304,18 @@ void Printer::number_function(const Function &function) {
   locals_.clear();
   blocks_.clear();
   unsigned next = 0;
+  std::unordered_set<std::string> taken;
+  // passes can leave duplicate names, add a number so it still parses
   auto name = [&](const std::string &original) {
     if (original.empty() || is_number(original)) {
       return std::to_string(next++);
     }
-    return quoted('%', original).substr(1);
+    std::string unique = original;
+    for (unsigned suffix = 1; taken.contains(unique); ++suffix) {
+      unique = original + std::to_string(suffix);
+    }
+    taken.insert(unique);
+    return quoted('%', unique).substr(1);
   };
   for (const auto &arg : function.args) {
     locals_[arg.get()] = "%" + name(arg->name);

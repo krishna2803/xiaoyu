@@ -49,4 +49,19 @@ private:
   std::vector<std::unique_ptr<Pass>> passes_;
 };
 
+// runs a group of passes until a round changes nothing, since one pass
+// often leaves work for another. max_rounds is just a safety net
+class Repeat : public Pass {
+public:
+  explicit Repeat(PassManager passes, unsigned max_rounds = 16)
+      : passes_(std::move(passes)), max_rounds_(max_rounds) {}
+
+  std::string_view name() const override { return "repeat"; }
+  bool run(ir::Module &module) override;
+
+private:
+  PassManager passes_;
+  unsigned max_rounds_;
+};
+
 } // namespace xiaoyu::optim

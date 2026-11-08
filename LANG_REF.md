@@ -517,8 +517,8 @@ fun main {
 ## Compiling and running
 
 ```sh
-xiaoyu [--lex | --parse | --opt | -S [--llvm-asm]] [-O0] [--target <triple>] [-o <file>] <file.xy>
-xiaoyu [--opt | -S [--llvm-asm]] [-O0] [-o <file>] <file.ll>
+xiaoyu [--lex | --parse | --opt | -S [--llvm-asm]] [-O0 | --passes=a,b] [--target <triple>] [-o <file>] <file.xy>
+xiaoyu [--opt | -S [--llvm-asm]] [-O0 | --passes=a,b] [-o <file>] <file.ll>
 ```
 
 - With no flags, `xiaoyu` checks the program and writes LLVM IR to
@@ -528,9 +528,10 @@ xiaoyu [--opt | -S [--llvm-asm]] [-O0] [-o <file>] <file.ll>
   defaults to `riscv64-unknown-linux-gnu`. A `.ll` file can be given
   instead of a `.xy` file to skip the front end.
 - `--opt` reads the IR back in, runs xiaoyu's optimisation passes over it
-  (dead code elimination for now) and writes the result to
-  `<file>.opt.ll`. Works on `.ll` files too.
+  and writes the result to `<file>.opt.ll`. Works on `.ll` files too.
 - `-O0` turns the passes off, for both `--opt` and `-S`.
+- `--passes=a,b` runs only the passes you list, in that order:
+  `constfold` and `dce` so far.
 - `--llvm-asm` (with `-S`) also writes LLVM's assembly for the same IR to
   `<file>.llvm.s`.
 - `-o <file>` writes the output somewhere else. `-o -` prints it to stdout.

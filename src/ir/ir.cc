@@ -200,4 +200,16 @@ std::int64_t sign_extend(std::uint64_t value, unsigned bits) {
   return static_cast<std::int64_t>((value ^ sign) - sign);
 }
 
+void replace_uses(Function &function, const Value *from, Value *to) {
+  for (const auto &block : function.blocks) {
+    for (const auto &inst : block->instructions) {
+      for (Value *&operand : inst->operands) {
+        if (operand == from) {
+          operand = to;
+        }
+      }
+    }
+  }
+}
+
 } // namespace xiaoyu::ir

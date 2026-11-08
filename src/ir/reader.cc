@@ -533,6 +533,7 @@ void Reader::declare_symbols() {
         if (!symbols_.contains(tokens_[j].text)) {
           auto function = std::make_unique<Function>(module_->types.ptr_type(),
                                                      tokens_[j].text);
+          function->parent = module_.get();
           symbols_[tokens_[j].text] = function.get();
           module_->functions.push_back(std::move(function));
         }
