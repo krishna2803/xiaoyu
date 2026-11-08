@@ -99,6 +99,7 @@ const Type *element_at(const Type *type, unsigned index);
 
 struct BasicBlock;
 struct Function;
+struct Module;
 
 enum class ValueKind {
   Argument,
@@ -278,6 +279,7 @@ struct Function : Value {
   bool declaration = true;
   std::vector<std::unique_ptr<Argument>> args;
   std::vector<std::unique_ptr<BasicBlock>> blocks;
+  Module *parent = nullptr;
 };
 
 struct Global : Value {
@@ -307,5 +309,8 @@ struct Module {
 
 // sign extends the low `bits` bits, which is how int constants are kept
 std::int64_t sign_extend(std::uint64_t value, unsigned bits);
+
+// points every operand in `function` that is `from` at `to` instead
+void replace_uses(Function &function, const Value *from, Value *to);
 
 } // namespace xiaoyu::ir

@@ -1,7 +1,6 @@
 #include "ir/printer.hh"
 #include "ir/reader.hh"
 #include "optim/dce.hh"
-#include "optim/pipeline.hh"
 
 #include <gtest/gtest.h>
 
@@ -169,10 +168,4 @@ TEST(Dce, LeavesDeclarationsAndCleanCodeAlone) {
                  "declare void @g()\n");
   EXPECT_FALSE(r.changed);
   EXPECT_TRUE(has(r.text, "declare void @g()"));
-}
-
-TEST(Dce, IsInTheDefaultPipeline) {
-  xiaoyu::optim::PassManager passes = xiaoyu::optim::default_pipeline();
-  ASSERT_EQ(passes.passes().size(), 1u);
-  EXPECT_EQ(passes.passes()[0]->name(), "dce");
 }

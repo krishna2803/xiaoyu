@@ -88,8 +88,13 @@ std::unique_ptr<ir::Module> optimize(const std::string &ir,
     report(options.input + ": " + error);
     return nullptr;
   }
-  if (options.optimize) {
+  if (!options.optimize) {
+    return module;
+  }
+  if (options.passes.empty()) {
     optim::default_pipeline().run(*module);
+  } else {
+    optim::parse_pipeline(options.passes, error)->run(*module);
   }
   return module;
 }
@@ -149,6 +154,8 @@ void print_usage() {
                "IR to <file>.opt.ll\n"
                "  -O0                skip the optim passes (for --opt and "
                "-S)\n"
+               "  --passes=a,b       run these passes instead of the default "
+               "ones\n"
                "  -S                 write RISC-V (rv64) assembly instead of "
                "LLVM IR\n"
                "  --llvm-asm         with -S, also write LLVM's assembly to "
@@ -179,6 +186,13 @@ std::optional<Options> parse_options(int argc, char **argv) {
       options.stage = Stage::Parse;
     } else if (arg == "-O0") {
       options.optimize = false;
+    } else if (arg.starts_with("--passes=")) {
+      options.passes = arg.substr(9);
+      std::string error;
+      if (!optim::parse_pipeline(options.passes, error)) {
+        report(error);
+        return std::nullopt;
+      }
     } else if (arg == "--opt") {
       options.stage = Stage::Opt;
     } else if (arg == "-S") {

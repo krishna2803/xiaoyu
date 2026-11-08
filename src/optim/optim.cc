@@ -26,4 +26,13 @@ bool PassManager::run(ir::Module &module) {
   return changed;
 }
 
+bool Repeat::run(ir::Module &module) {
+  bool changed = false;
+  for (unsigned round = 0; round < max_rounds_ && passes_.run(module);
+       ++round) {
+    changed = true;
+  }
+  return changed;
+}
+
 } // namespace xiaoyu::optim
