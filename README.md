@@ -94,6 +94,8 @@ protected:
 - `constfold`: folds constant expressions, simple algebra (`x + 0`,
   `x * 1`) and branches on constants. Anything that can't be
   reproduced exactly at runtime (division by zero, NaN) is left alone.
+- `dse`: removes stores to locals that nothing reads before the next
+  write or the return.
 - `dce`: removes unreachable blocks, write-only locals and unused values.
   Calls always stay.
 
@@ -108,7 +110,7 @@ opt -S -passes=adce program.ll -o program.adce.ll  # LLVM's version
 diff -u program.adce.ll program.opt.ll
 ```
 
-Matching LLVM passes: `constfold` → `instsimplify`, `dce` → `adce`.
+Matching LLVM passes: `constfold` → `instsimplify`, `dse` → `dse`, `dce` → `adce`.
 
 One pass at a time:
 

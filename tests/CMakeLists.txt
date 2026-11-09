@@ -106,7 +106,7 @@ foreach(sample ${OPTIM_FILES})
 endforeach()
 
 # every pass on its own too, so a broken pass fails under its own name
-set(XIAOYU_PASSES constfold dce)
+set(XIAOYU_PASSES constfold dse dce)
 foreach(pass ${XIAOYU_PASSES})
   file(MAKE_DIRECTORY ${XIAOYU_OPT_DIR}/${pass})
   foreach(sample ${OPTIM_FILES})

@@ -4,6 +4,7 @@
 
 #include "optim/constfold.hh"
 #include "optim/dce.hh"
+#include "optim/dse.hh"
 
 #include <format>
 
@@ -15,6 +16,9 @@ std::unique_ptr<Pass> make_pass(std::string_view name) {
   }
   if (name == "dce") {
     return std::make_unique<Dce>();
+  }
+  if (name == "dse") {
+    return std::make_unique<DeadStoreElimination>();
   }
   return nullptr;
 }
@@ -39,6 +43,7 @@ std::optional<PassManager> parse_pipeline(std::string_view list,
 PassManager default_pipeline() {
   PassManager rounds;
   rounds.add<ConstantFolding>();
+  rounds.add<DeadStoreElimination>();
   rounds.add<Dce>();
   PassManager passes;
   passes.add<Repeat>(std::move(rounds));
