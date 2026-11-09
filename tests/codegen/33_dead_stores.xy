@@ -1,0 +1,47 @@
+// stores overwritten before anyone reads them, next to stores that have
+// to stay: writes through references, next loop iteration reads, array
+// slots read by a variable index
+
+struct point {
+  x: i32;
+  y: i32;
+}
+
+fun bump(r: ref i32) {
+  *r += 10;
+}
+
+fun main {
+  let mut a = 1;
+  a = 2;
+  a = 3;
+
+  let mut p = mut point { 0, 0 };
+  p.x = 5;
+  p.y = 6;
+  p.x = 7;
+
+  let mut grid: [i32; 4];
+  grid[0] = 1;
+  grid[1] = 2;
+  grid[1] = 20;
+  let mut i = 0;
+  let mut total = 0;
+  loop until i == 4 {
+    total += grid[i];
+    i += 1;
+  }
+
+  let mut shared = 1;
+  bump(&shared);
+  shared = shared * 2;
+
+  let mut last = 0;
+  let mut k = 0;
+  loop until k == 3 {
+    last = k * k;
+    k += 1;
+  }
+
+  cwriteln a " " p.x " " p.y " " total " " shared " " last;
+}
