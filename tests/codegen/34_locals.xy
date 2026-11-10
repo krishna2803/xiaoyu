@@ -1,0 +1,86 @@
+// locals changing on some paths: nested loops with break/continue,
+// swaps, flags, floats, whole struct assignment, a function in a
+// variable. mem2reg turns all of it into phis
+
+struct pair {
+  a: i32;
+  b: i32;
+}
+
+fun collatz_steps(start: i64) -> i32 {
+  let mut n = start;
+  let mut steps = 0;
+  loop until n == 1 {
+    if n % 2 == 0 {
+      n = n / 2;
+    } else {
+      n = 3 * n + 1;
+    }
+    steps += 1;
+  }
+  return steps;
+}
+
+fun first_pair_summing_to(target: i32) -> pair {
+  let mut i = 1;
+  loop until i > target {
+    let mut j = i;
+    loop until j > target {
+      if i + j == target && i * j > 20 {
+        return mut pair { i, j };
+      }
+      j += 1;
+    }
+    i += 1;
+  }
+  return mut pair { 0, 0 };
+}
+
+fun twice(x: i32) -> i32 {
+  return x * 2;
+}
+
+fun main {
+  let mut a = 3;
+  let mut b = 8;
+  let t = a;
+  a = b;
+  b = t;
+
+  let mut odd_sum = 0;
+  let mut seen_big = false;
+  let mut k = 0;
+  loop {
+    k += 1;
+    if k > 20 {
+      break;
+    }
+    if k % 2 == 0 {
+      continue;
+    }
+    odd_sum += k;
+    seen_big = seen_big || k > 15;
+  }
+
+  let mut x: f64 = 1.0;
+  let mut halvings = 0;
+  loop until x < 0.001 {
+    x = x / 2.0;
+    halvings += 1;
+  }
+
+  let mut p = first_pair_summing_to(12);
+  let q = p;
+  p = mut pair { p.b, p.a };
+
+  let mut f = twice;
+  let mut applied = 1;
+  let mut round = 0;
+  loop until round == 4 {
+    applied = f(applied);
+    round += 1;
+  }
+
+  cwriteln a " " b " " odd_sum " " seen_big " " halvings " " x;
+  cwriteln q.a " " q.b " " p.a " " p.b " " applied " " collatz_steps(27);
+}
