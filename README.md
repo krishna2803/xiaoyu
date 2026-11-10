@@ -91,6 +91,7 @@ protected:
 `--opt` run, repeated until nothing changes. `-O0` skips it,
 `--passes=constfold,dce` runs only those, in that order:
 
+- `mem2reg`: turns locals into SSA values with phis. Runs once, first.
 - `constfold`: folds constant expressions, simple algebra (`x + 0`,
   `x * 1`) and branches on constants. Anything that can't be
   reproduced exactly at runtime (division by zero, NaN) is left alone.
@@ -110,13 +111,13 @@ opt -S -passes=adce program.ll -o program.adce.ll  # LLVM's version
 diff -u program.adce.ll program.opt.ll
 ```
 
-Matching LLVM passes: `constfold` → `instsimplify`, `dse` → `dse`, `dce` → `adce`.
+Matching LLVM passes: `mem2reg` → `mem2reg`, `constfold` → `instsimplify`, `dse` → `dse`, `dce` → `adce`.
 
 One pass at a time:
 
 ```sh
-./build/xiaoyu --opt --passes=constfold,dce program.xy
-opt -S -passes='instsimplify,simplifycfg,adce' program.ll -o program.llvm.ll
+./build/xiaoyu --opt --passes=mem2reg program.xy
+opt -S -passes=mem2reg program.ll -o program.llvm.ll
 diff -u program.llvm.ll program.opt.ll
 ```
 
