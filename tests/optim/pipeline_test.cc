@@ -6,10 +6,11 @@
 
 using xiaoyu::optim::parse_pipeline;
 
-TEST(Pipeline, DefaultRepeatsItsPassesUntilNothingChanges) {
+TEST(Pipeline, DefaultPromotesLocalsThenRepeatsTheRest) {
   auto passes = xiaoyu::optim::default_pipeline();
-  ASSERT_EQ(passes.passes().size(), 1u);
-  EXPECT_EQ(passes.passes()[0]->name(), "repeat");
+  ASSERT_EQ(passes.passes().size(), 2u);
+  EXPECT_EQ(passes.passes()[0]->name(), "mem2reg");
+  EXPECT_EQ(passes.passes()[1]->name(), "repeat");
 }
 
 TEST(Pipeline, ParsesAListOfPassNames) {

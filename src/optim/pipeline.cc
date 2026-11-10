@@ -5,6 +5,7 @@
 #include "optim/constfold.hh"
 #include "optim/dce.hh"
 #include "optim/dse.hh"
+#include "optim/mem2reg.hh"
 
 #include <format>
 
@@ -19,6 +20,9 @@ std::unique_ptr<Pass> make_pass(std::string_view name) {
   }
   if (name == "dse") {
     return std::make_unique<DeadStoreElimination>();
+  }
+  if (name == "mem2reg") {
+    return std::make_unique<Mem2Reg>();
   }
   return nullptr;
 }
@@ -46,6 +50,7 @@ PassManager default_pipeline() {
   rounds.add<DeadStoreElimination>();
   rounds.add<Dce>();
   PassManager passes;
+  passes.add<Mem2Reg>();
   passes.add<Repeat>(std::move(rounds));
   return passes;
 }
