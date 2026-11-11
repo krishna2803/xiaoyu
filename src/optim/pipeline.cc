@@ -3,6 +3,7 @@
 #include "optim/pipeline.hh"
 
 #include "optim/constfold.hh"
+#include "optim/cse.hh"
 #include "optim/dce.hh"
 #include "optim/dse.hh"
 #include "optim/mem2reg.hh"
@@ -14,6 +15,9 @@ namespace xiaoyu::optim {
 std::unique_ptr<Pass> make_pass(std::string_view name) {
   if (name == "constfold") {
     return std::make_unique<ConstantFolding>();
+  }
+  if (name == "cse") {
+    return std::make_unique<Cse>();
   }
   if (name == "dce") {
     return std::make_unique<Dce>();
@@ -47,6 +51,7 @@ std::optional<PassManager> parse_pipeline(std::string_view list,
 PassManager default_pipeline() {
   PassManager rounds;
   rounds.add<ConstantFolding>();
+  rounds.add<Cse>();
   rounds.add<DeadStoreElimination>();
   rounds.add<Dce>();
   PassManager passes;

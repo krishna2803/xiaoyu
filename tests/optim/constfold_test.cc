@@ -186,3 +186,18 @@ TEST(ConstantFolding, BuildsAggregateConstants) {
                           "}\n");
   EXPECT_TRUE(has(text, "ret i8 65")) << text;
 }
+
+TEST(ConstantFolding, ZeroOffsetAddressesAreTheBasePointer) {
+  std::string text = fold("%point = type { i32, i32 }\n"
+                          "define i32 @f(ptr %p) {\n"
+                          "entry:\n"
+                          "  %x = getelementptr %point, ptr %p, i32 0, i32 0\n"
+                          "  %y = getelementptr %point, ptr %p, i32 0, i32 1\n"
+                          "  %a = load i32, ptr %x, align 4\n"
+                          "  %b = load i32, ptr %y, align 4\n"
+                          "  %s = add i32 %a, %b\n"
+                          "  ret i32 %s\n"
+                          "}\n");
+  EXPECT_TRUE(has(text, "%a = load i32, ptr %p")) << text;
+  EXPECT_TRUE(has(text, "getelementptr %point, ptr %p, i32 0, i32 1")) << text;
+}
