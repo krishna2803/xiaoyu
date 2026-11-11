@@ -117,9 +117,7 @@ Constant *Folder::int_constant(const ir::Type *type, std::uint64_t value) {
 }
 
 Constant *Folder::float_constant(const ir::Type *type, double value) {
-  Constant *constant = module_.constant(ValueKind::Float, type);
-  constant->float_value = is_float32(type) ? static_cast<float>(value) : value;
-  return constant;
+  return module_.float_constant(type, value);
 }
 
 Constant *Folder::zero(const ir::Type *type) {
@@ -686,6 +684,15 @@ Value *Folder::fold(const Instruction &inst) {
     return inst.operands[1] == inst.operands[2] ? inst.operands[1] : nullptr;
   case Opcode::Phi:
     return fold_phi(inst);
+  case Opcode::GetElementPtr:
+    // all zero indices is just the base address
+    for (std::size_t i = 1; i < inst.operands.size(); ++i) {
+      const Constant *index = as_int(inst.operands[i]);
+      if (index == nullptr || unsigned_value(index) != 0) {
+        return nullptr;
+      }
+    }
+    return inst.operands[0];
   case Opcode::ExtractValue:
     return fold_extract(inst);
   case Opcode::InsertValue:

@@ -1168,9 +1168,7 @@ Value *Reader::parse_constant(const Type *type) {
         return nullptr;
       }
     }
-    Constant *constant = module.constant(ValueKind::Float, type);
-    constant->float_value = value;
-    return constant;
+    return module.float_constant(type, value);
   }
   case Tok::CString: {
     Constant *constant = module.constant(ValueKind::Bytes, type);

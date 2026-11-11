@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -303,8 +304,17 @@ struct Module {
   std::vector<std::unique_ptr<Function>> functions;
   std::vector<std::unique_ptr<Constant>> constants;
 
+  // scalar constants are shared so passes can compare them by pointer,
+  // aggregates and strings always get a new one
   Constant *constant(ValueKind kind, const Type *type);
   Constant *int_constant(const Type *type, std::uint64_t value);
+  Constant *float_constant(const Type *type, double value);
+
+private:
+  Constant *make(ValueKind kind, const Type *type);
+
+  std::map<std::tuple<ValueKind, const Type *, std::uint64_t>, Constant *>
+      interned_;
 };
 
 // sign extends the low `bits` bits, which is how int constants are kept

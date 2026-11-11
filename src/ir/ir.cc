@@ -4,6 +4,7 @@
 #include "ir/ir.hh"
 
 #include <algorithm>
+#include <bit>
 
 namespace xiaoyu::ir {
 
@@ -175,19 +176,49 @@ const Instruction *BasicBlock::terminator() const {
   return instructions.back().get();
 }
 
-Constant *Module::constant(ValueKind kind, const Type *type) {
+Constant *Module::make(ValueKind kind, const Type *type) {
   constants.push_back(std::make_unique<Constant>(kind, type));
   return constants.back().get();
 }
 
+Constant *Module::constant(ValueKind kind, const Type *type) {
+  if (kind != ValueKind::Null && kind != ValueKind::Undef &&
+      kind != ValueKind::Zero) {
+    return make(kind, type);
+  }
+  Constant *&shared = interned_[{kind, type, 0}];
+  if (shared == nullptr) {
+    shared = make(kind, type);
+  }
+  return shared;
+}
+
 Constant *Module::int_constant(const Type *type, std::uint64_t value) {
   // i1 stays 0 or 1, every other width is kept sign extended
-  Constant *constant = this->constant(ValueKind::Int, type);
-  constant->int_value =
+  std::uint64_t normal =
       type->bits == 1
           ? value & 1
           : static_cast<std::uint64_t>(sign_extend(value, type->bits));
-  return constant;
+  Constant *&shared = interned_[{ValueKind::Int, type, normal}];
+  if (shared == nullptr) {
+    shared = make(ValueKind::Int, type);
+    shared->int_value = normal;
+  }
+  return shared;
+}
+
+Constant *Module::float_constant(const Type *type, double value) {
+  // keyed on the bits, so 0.0 and -0.0 stay apart
+  if (type->kind == TypeKind::Float) {
+    value = static_cast<float>(value);
+  }
+  Constant *&shared =
+      interned_[{ValueKind::Float, type, std::bit_cast<std::uint64_t>(value)}];
+  if (shared == nullptr) {
+    shared = make(ValueKind::Float, type);
+    shared->float_value = value;
+  }
+  return shared;
 }
 
 std::int64_t sign_extend(std::uint64_t value, unsigned bits) {
