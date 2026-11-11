@@ -531,7 +531,7 @@ xiaoyu [--opt | -S [--llvm-asm]] [-O0 | --passes=a,b] [-o <file>] <file.ll>
   and writes the result to `<file>.opt.ll`. Works on `.ll` files too.
 - `-O0` turns the passes off, for both `--opt` and `-S`.
 - `--passes=a,b` runs only the passes you list, in that order:
-  `mem2reg`, `constfold`, `dse` and `dce` so far.
+  `mem2reg`, `constfold`, `cse`, `dse` and `dce`.
 - `--llvm-asm` (with `-S`) also writes LLVM's assembly for the same IR to
   `<file>.llvm.s`.
 - `-o <file>` writes the output somewhere else. `-o -` prints it to stdout.

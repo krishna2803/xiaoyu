@@ -1,0 +1,61 @@
+// repeated expressions, some safe to compute once and some not. memory
+// written through a reference or by a call has to be read again, even
+// when the two references look unrelated inside the function
+
+struct box {
+  value: i32;
+  scale: i32;
+}
+
+fun poke(r: ref i32, v: i32) {
+  *r = v;
+}
+
+fun alias(a: ref i32, b: ref i32) -> i32 {
+  let first = *a;
+  *b = first + 1;
+  return first + *a;
+}
+
+fun area(b: ref box) -> i32 {
+  return b.value * b.scale + b.value * b.scale;
+}
+
+fun main {
+  let a = 7;
+  let b = 5;
+  let first = (a * b + 3) * (a * b + 3);
+  let second = a * b - (b * a);
+
+  let mut x = 10;
+  let r = &x;
+  let before = x + x;
+  *r = 20;
+  let after = x + x;
+  poke(&x, 30);
+  let after_call = x + x;
+  let same = alias(&x, &x);
+
+  let mut boxed = mut box { 3, 4 };
+  let twice = area(&boxed);
+  boxed.scale = 10;
+  let again = area(&boxed);
+
+  let heap = new [i32; 3];
+  heap[1] = 4;
+  let h1 = heap[1] * heap[1];
+  heap[1] = 6;
+  let h2 = heap[1] * heap[1];
+
+  let mut i = 0;
+  let mut sum = 0;
+  loop until i == 3 {
+    heap[0] = i;
+    sum += heap[0] + heap[0];
+    i += 1;
+  }
+  free heap;
+
+  cwriteln first " " second " " before " " after " " after_call " " same;
+  cwriteln twice " " again " " h1 " " h2 " " sum;
+}
