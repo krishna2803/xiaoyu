@@ -306,8 +306,11 @@ void Emitter::layout_frame(const ir::Function &function) {
   slots_.clear();
   shadows_.clear();
   labels_.clear();
+  saved_.clear();
   frame_top_ = 0;
   sret_offset_ = -1;
+  allocation_ =
+      options_.allocate_registers ? allocate_registers(function) : Allocation{};
 
   std::uint64_t outgoing = 0;
   for (const auto &block : function.blocks) {
@@ -334,14 +337,18 @@ void Emitter::layout_frame(const ir::Function &function) {
     }
   }
   for (const auto &arg : function.args) {
-    add_slot(arg.get(), arg->type);
+    if (reg_of(arg.get()).empty()) {
+      add_slot(arg.get(), arg->type);
+    }
   }
   for (const auto &block : function.blocks) {
     for (const auto &inst : block->instructions) {
       if (inst->opcode == Opcode::Alloca || inst->type->is_void()) {
         continue;
       }
-      add_slot(inst.get(), inst->type);
+      if (reg_of(inst.get()).empty()) {
+        add_slot(inst.get(), inst->type);
+      }
       if (inst->opcode == Opcode::Phi) {
         shadows_[inst.get()] =
             new_slot(ir::size_of(inst->type), ir::align_of(inst->type));
@@ -350,6 +357,9 @@ void Emitter::layout_frame(const ir::Function &function) {
   }
   if (function.signature->result->is_aggregate()) {
     sret_offset_ = new_slot(8, 8);
+  }
+  for (std::string_view reg : allocation_.used) {
+    saved_.emplace_back(reg, new_slot(8, 8));
   }
   ra_offset_ = new_slot(8, 8);
   frame_size_ = static_cast<std::int64_t>(
@@ -393,6 +403,9 @@ void Emitter::emit_prologue(const ir::Function &function) {
     emit("sub sp, sp, t0");
   }
   frame_access("sd", "ra", ra_offset_);
+  for (auto [reg, offset] : saved_) {
+    frame_access(reg.starts_with('f') ? "fsd" : "sd", reg, offset);
+  }
 
   bool sret = sret_offset_ >= 0;
   if (sret) {
@@ -432,6 +445,9 @@ void Emitter::emit_prologue(const ir::Function &function) {
 }
 
 void Emitter::emit_epilogue() {
+  for (auto [reg, offset] : saved_) {
+    frame_access(reg.starts_with('f') ? "fld" : "ld", reg, offset);
+  }
   frame_access("ld", "ra", ra_offset_);
   if (fits_imm12(frame_size_)) {
     emit("addi sp, sp, {}", frame_size_);
@@ -444,6 +460,11 @@ void Emitter::emit_epilogue() {
 
 std::int64_t Emitter::slot(const ir::Value *value) const {
   return slots_.at(value);
+}
+
+std::string_view Emitter::reg_of(const ir::Value *value) const {
+  auto it = allocation_.registers.find(value);
+  return it == allocation_.registers.end() ? std::string_view{} : it->second;
 }
 
 bool Emitter::is_alloca(const ir::Value *value) const {
@@ -529,6 +550,16 @@ void Emitter::load_bits(std::string_view reg, const ir::Value *value) {
     }
     [[fallthrough]];
   case ValueKind::Argument:
+    if (std::string_view home = reg_of(value); !home.empty()) {
+      if (value->type->is_fp()) {
+        emit("{} {}, {}",
+             value->type->kind == ir::TypeKind::Float ? "fmv.x.w" : "fmv.x.d",
+             reg, home);
+      } else {
+        emit("mv {}, {}", reg, home);
+      }
+      return;
+    }
     frame_access(load_op(value->type), reg, slot(value));
     return;
   case ValueKind::Aggregate:
@@ -545,23 +576,97 @@ void Emitter::load_fp(std::string_view reg, const ir::Value *value) {
     emit("{} {}, t6", is_float ? "fmv.w.x" : "fmv.d.x", reg);
     return;
   }
+  if (std::string_view home = reg_of(value); !home.empty()) {
+    emit("{} {}, {}", is_float ? "fmv.s" : "fmv.d", reg, home);
+    return;
+  }
   frame_access(is_float ? "flw" : "fld", reg, slot(value));
 }
 
 void Emitter::store_bits_at(std::string_view reg, const ir::Type *type,
                             std::int64_t offset) {
-  if (type->is_int() && type->bits == 1) {
+  // home registers are kept as 0 or 1 already and must not be touched
+  if (type->is_int() && type->bits == 1 && !reg.starts_with('s')) {
     emit("andi {}, {}, 1", reg, reg);
   }
   frame_access(store_op(ir::size_of(type)), reg, offset);
 }
 
+// the register to read an int or pointer value from: its own if it has
+// one, so nothing gets copied, otherwise it is loaded into `scratch`
+std::string_view Emitter::use(const ir::Value *value,
+                              std::string_view scratch) {
+  std::string_view home = reg_of(value);
+  if (!home.empty() && !value->type->is_fp()) {
+    return home;
+  }
+  if (value->kind == ValueKind::Int &&
+      static_cast<const ir::Constant *>(value)->int_value == 0) {
+    return "zero";
+  }
+  load_bits(scratch, value);
+  return scratch;
+}
+
+// where to compute an int or pointer result, finished off by commit()
+std::string_view Emitter::def(const ir::Value *value,
+                              std::string_view scratch) {
+  std::string_view home = reg_of(value);
+  return !home.empty() && !value->type->is_fp() ? home : scratch;
+}
+
+// `normal` means the result is already extended from its width (a load, a
+// compare), so a register result needs nothing more
+void Emitter::commit(const ir::Value *value, std::string_view reg,
+                     bool normal) {
+  if (reg != reg_of(value)) {
+    store_bits(reg, value);
+    return;
+  }
+  const ir::Type *type = value->type;
+  if (normal || !type->is_int() || type->bits == 64) {
+    return;
+  }
+  if (type->bits == 32) {
+    emit("sext.w {}, {}", reg, reg);
+  } else if (type->bits == 1) {
+    emit("andi {}, {}, 1", reg, reg);
+  } else {
+    emit("slli {}, {}, {}", reg, reg, 64 - type->bits);
+    emit("srai {}, {}, {}", reg, reg, 64 - type->bits);
+  }
+}
+
+// a value in a register has to look exactly like it would after a load
+// from its slot: sign extended from its width, i1 as 0 or 1
 void Emitter::store_bits(std::string_view reg, const ir::Value *value) {
-  store_bits_at(reg, value->type, slot(value));
+  std::string_view home = reg_of(value);
+  if (home.empty()) {
+    store_bits_at(reg, value->type, slot(value));
+    return;
+  }
+  const ir::Type *type = value->type;
+  if (type->is_fp()) {
+    emit("{} {}, {}", type->kind == ir::TypeKind::Float ? "fmv.w.x" : "fmv.d.x",
+         home, reg);
+  } else if (!type->is_int() || type->bits == 64) {
+    emit("mv {}, {}", home, reg);
+  } else if (type->bits == 32) {
+    emit("sext.w {}, {}", home, reg);
+  } else if (type->bits == 1) {
+    emit("andi {}, {}, 1", home, reg);
+  } else {
+    emit("slli {}, {}, {}", home, reg, 64 - type->bits);
+    emit("srai {}, {}, {}", home, home, 64 - type->bits);
+  }
 }
 
 void Emitter::store_fp(std::string_view reg, const ir::Value *value) {
   bool is_float = value->type->kind == ir::TypeKind::Float;
+  if (std::string_view home = reg_of(value); !home.empty()) {
+    emit("{} {}, {}", is_float ? "fmv.s" : "fmv.d", home, reg);
+    return;
+  }
   frame_access(is_float ? "fsw" : "fsd", reg, slot(value));
 }
 
@@ -620,8 +725,8 @@ void Emitter::copy_bytes(std::uint64_t size, std::uint64_t align) {
 }
 
 std::optional<std::string> emit_assembly(const ir::Module &module,
-                                         std::string &error) {
-  Emitter emitter(module);
+                                         std::string &error, Options options) {
+  Emitter emitter(module, options);
   if (!emitter.run()) {
     error = emitter.error();
     return std::nullopt;

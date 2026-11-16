@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <unordered_map>
 
 namespace xiaoyu::riscv {
 
@@ -155,13 +156,13 @@ void Emitter::emit_load(const ir::Instruction &inst) {
     copy_bytes(ir::size_of(inst.type), ir::align_of(inst.type));
     return;
   }
+  std::string_view dst = def(&inst, "t0");
   if (is_alloca(pointer)) {
-    frame_access(load_op(inst.type), "t0", slot(pointer));
+    frame_access(load_op(inst.type), dst, slot(pointer));
   } else {
-    load_bits("t1", pointer);
-    emit("{} t0, 0(t1)", load_op(inst.type));
+    emit("{} {}, 0({})", load_op(inst.type), dst, use(pointer, "t1"));
   }
-  store_bits("t0", &inst);
+  commit(&inst, dst, true);
 }
 
 void Emitter::emit_store(const ir::Instruction &inst) {
@@ -176,17 +177,17 @@ void Emitter::emit_store(const ir::Instruction &inst) {
     copy_bytes(ir::size_of(value->type), ir::align_of(value->type));
     return;
   }
-  load_bits("t0", value);
+  std::string_view src = use(value, "t0");
+  std::string_view op = store_op(ir::size_of(value->type));
   if (is_alloca(pointer)) {
-    frame_access(store_op(ir::size_of(value->type)), "t0", slot(pointer));
+    frame_access(op, src, slot(pointer));
     return;
   }
-  load_bits("t1", pointer);
-  emit("{} t0, 0(t1)", store_op(ir::size_of(value->type)));
+  emit("{} {}, 0({})", op, src, use(pointer, "t1"));
 }
 
 void Emitter::emit_gep(const ir::Instruction &inst) {
-  load_bits("t0", inst.operands[0]);
+  std::string_view current = use(inst.operands[0], "t0");
   const ir::Type *type = inst.allocated;
   std::int64_t offset = 0;
   for (std::size_t i = 1; i < inst.operands.size(); ++i) {
@@ -210,30 +211,71 @@ void Emitter::emit_gep(const ir::Instruction &inst) {
       offset += value * static_cast<std::int64_t>(scale);
       continue;
     }
-    load_bits("t1", index);
     if (scale == 0) {
       continue;
     }
+    std::string_view step = use(index, "t1");
     if (std::has_single_bit(scale)) {
       if (scale > 1) {
-        emit("slli t1, t1, {}", std::countr_zero(scale));
+        emit("slli t1, {}, {}", step, std::countr_zero(scale));
+        step = "t1";
       }
     } else {
       emit("li t2, {}", scale);
-      emit("mul t1, t1, t2");
+      emit("mul t1, {}, t2", step);
+      step = "t1";
     }
-    emit("add t0, t0, t1");
+    emit("add t0, {}, {}", current, step);
+    current = "t0";
   }
-  add_offset("t0", "t0", offset);
-  store_bits("t0", &inst);
+  std::string_view dst = def(&inst, "t0");
+  add_offset(dst, current, offset);
+  commit(&inst, dst, true);
 }
+
+namespace {
+
+// the I-type version of an R-type op, when there is one
+std::string_view immediate_form(std::string_view op) {
+  if (op == "add" || op == "addw" || op == "and" || op == "or" || op == "xor" ||
+      op == "sll" || op == "sllw" || op == "srl" || op == "srlw" ||
+      op == "sra" || op == "sraw") {
+    static const std::unordered_map<std::string_view, std::string_view> forms{
+        {"add", "addi"},   {"addw", "addiw"}, {"and", "andi"},
+        {"or", "ori"},     {"xor", "xori"},   {"sll", "slli"},
+        {"sllw", "slliw"}, {"srl", "srli"},   {"srlw", "srliw"},
+        {"sra", "srai"},   {"sraw", "sraiw"}};
+    return forms.at(op);
+  }
+  return {};
+}
+
+} // namespace
 
 void Emitter::emit_int_binary(const ir::Instruction &inst) {
   unsigned bits = int_bits(inst.type);
   bool word = bits == 32;
   bool narrow = bits < 32;
-  load_bits("t0", inst.operands[0]);
-  load_bits("t1", inst.operands[1]);
+  const ir::Value *right = inst.operands[1];
+
+  // zero extending works on copies so a home register is never changed
+  bool unsigned_narrow =
+      narrow && (inst.opcode == Opcode::UDiv || inst.opcode == Opcode::URem ||
+                 inst.opcode == Opcode::LShr);
+  std::string_view lhs;
+  std::string_view rhs;
+  if (unsigned_narrow) {
+    load_bits("t0", inst.operands[0]);
+    load_bits("t1", right);
+    zero_extend("t0", bits);
+    if (inst.opcode != Opcode::LShr) {
+      zero_extend("t1", bits);
+    }
+    lhs = "t0";
+    rhs = "t1";
+  } else {
+    lhs = use(inst.operands[0], "t0");
+  }
 
   std::string_view op;
   switch (inst.opcode) {
@@ -253,16 +295,10 @@ void Emitter::emit_int_binary(const ir::Instruction &inst) {
     op = word ? "remw" : "rem";
     break;
   case Opcode::UDiv:
+    op = word ? "divuw" : "divu";
+    break;
   case Opcode::URem:
-    if (narrow) {
-      zero_extend("t0", bits);
-      zero_extend("t1", bits);
-    }
-    if (inst.opcode == Opcode::UDiv) {
-      op = word ? "divuw" : "divu";
-    } else {
-      op = word ? "remuw" : "remu";
-    }
+    op = word ? "remuw" : "remu";
     break;
   case Opcode::And:
     op = "and";
@@ -277,9 +313,6 @@ void Emitter::emit_int_binary(const ir::Instruction &inst) {
     op = word ? "sllw" : "sll";
     break;
   case Opcode::LShr:
-    if (narrow) {
-      zero_extend("t0", bits);
-    }
     op = word ? "srlw" : "srl";
     break;
   case Opcode::AShr:
@@ -289,8 +322,31 @@ void Emitter::emit_int_binary(const ir::Instruction &inst) {
     fail("not an integer binary operator");
     return;
   }
-  emit("{} t0, t0, t1", op);
-  store_bits("t0", &inst);
+
+  std::string_view dst = def(&inst, "t0");
+  if (!unsigned_narrow && right->kind == ValueKind::Int) {
+    auto value = static_cast<std::int64_t>(
+        static_cast<const ir::Constant *>(right)->int_value);
+    bool shift = op.starts_with('s') && op != "sub" && op != "subw";
+    std::string_view form = immediate_form(op);
+    if ((op == "sub" || op == "subw") && fits_imm12(-value)) {
+      form = word ? "addiw" : "addi";
+      value = -value;
+    }
+    bool fits =
+        shift ? value >= 0 && value < (word ? 32 : 64) : fits_imm12(value);
+    if (!form.empty() && fits) {
+      emit("{} {}, {}, {}", form, dst, lhs, value);
+      commit(&inst, dst, word);
+      return;
+    }
+  }
+  if (rhs.empty()) {
+    rhs = use(right, "t1");
+  }
+  emit("{} {}, {}, {}", op, dst, lhs, rhs);
+  // the w forms already sign extend from 32 bits
+  commit(&inst, dst, word);
 }
 
 void Emitter::emit_fp_binary(const ir::Instruction &inst) {
@@ -333,50 +389,51 @@ void Emitter::emit_fp_binary(const ir::Instruction &inst) {
 // sign extended operands compare right for unsigned predicates too, since
 // sign extension keeps the unsigned order
 void Emitter::emit_icmp(const ir::Instruction &inst) {
-  load_bits("t0", inst.operands[0]);
-  load_bits("t1", inst.operands[1]);
+  std::string_view a = use(inst.operands[0], "t0");
+  std::string_view b = use(inst.operands[1], "t1");
+  std::string_view d = def(&inst, "t0");
   switch (inst.predicate) {
   case Predicate::Eq:
-    emit("xor t0, t0, t1");
-    emit("seqz t0, t0");
+    emit("xor {}, {}, {}", d, a, b);
+    emit("seqz {}, {}", d, d);
     break;
   case Predicate::Ne:
-    emit("xor t0, t0, t1");
-    emit("snez t0, t0");
+    emit("xor {}, {}, {}", d, a, b);
+    emit("snez {}, {}", d, d);
     break;
   case Predicate::Slt:
-    emit("slt t0, t0, t1");
+    emit("slt {}, {}, {}", d, a, b);
     break;
   case Predicate::Sgt:
-    emit("slt t0, t1, t0");
+    emit("slt {}, {}, {}", d, b, a);
     break;
   case Predicate::Sle:
-    emit("slt t0, t1, t0");
-    emit("xori t0, t0, 1");
+    emit("slt {}, {}, {}", d, b, a);
+    emit("xori {}, {}, 1", d, d);
     break;
   case Predicate::Sge:
-    emit("slt t0, t0, t1");
-    emit("xori t0, t0, 1");
+    emit("slt {}, {}, {}", d, a, b);
+    emit("xori {}, {}, 1", d, d);
     break;
   case Predicate::Ult:
-    emit("sltu t0, t0, t1");
+    emit("sltu {}, {}, {}", d, a, b);
     break;
   case Predicate::Ugt:
-    emit("sltu t0, t1, t0");
+    emit("sltu {}, {}, {}", d, b, a);
     break;
   case Predicate::Ule:
-    emit("sltu t0, t1, t0");
-    emit("xori t0, t0, 1");
+    emit("sltu {}, {}, {}", d, b, a);
+    emit("xori {}, {}, 1", d, d);
     break;
   case Predicate::Uge:
-    emit("sltu t0, t0, t1");
-    emit("xori t0, t0, 1");
+    emit("sltu {}, {}, {}", d, a, b);
+    emit("xori {}, {}, 1", d, d);
     break;
   default:
     fail("float predicate on icmp");
     return;
   }
-  store_bits("t0", &inst);
+  commit(&inst, d, true);
 }
 
 void Emitter::emit_fcmp(const ir::Instruction &inst) {
@@ -525,9 +582,9 @@ void Emitter::emit_select(const ir::Instruction &inst) {
     copy_bytes(ir::size_of(inst.type), ir::align_of(inst.type));
     return;
   }
-  load_bits("t1", cond);
+  std::string_view test = use(cond, "t1");
   load_bits("t0", inst.operands[1]);
-  emit("bnez t1, 1f");
+  emit("bnez {}, 1f", test);
   load_bits("t0", inst.operands[2]);
   out_ += "1:\n";
   store_bits("t0", &inst);
@@ -645,21 +702,21 @@ void Emitter::emit_cond_br(const ir::Instruction &inst,
                            const ir::BasicBlock *next) {
   const ir::BasicBlock *if_true = inst.targets[0];
   const ir::BasicBlock *if_false = inst.targets[1];
-  load_bits("t0", inst.operands[0]);
+  std::string_view cond = use(inst.operands[0], "t0");
   if (if_true == next) {
-    emit("beqz t0, {}", labels_.at(if_false));
+    emit("beqz {}, {}", cond, labels_.at(if_false));
     return;
   }
-  emit("bnez t0, {}", labels_.at(if_true));
+  emit("bnez {}, {}", cond, labels_.at(if_true));
   emit_jump(if_false, next);
 }
 
 void Emitter::emit_switch(const ir::Instruction &inst,
                           const ir::BasicBlock *next) {
-  load_bits("t0", inst.operands[0]);
+  std::string_view value = use(inst.operands[0], "t0");
   for (std::size_t i = 1; i < inst.operands.size(); ++i) {
-    load_bits("t1", inst.operands[i]);
-    emit("beq t0, t1, {}", labels_.at(inst.targets[i]));
+    emit("beq {}, {}, {}", value, use(inst.operands[i], "t1"),
+         labels_.at(inst.targets[i]));
   }
   emit_jump(inst.targets[0], next);
 }
