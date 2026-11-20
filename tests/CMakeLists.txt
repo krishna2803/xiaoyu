@@ -149,7 +149,9 @@ endif()
 
 set(XIAOYU_ASM_DIR ${CMAKE_BINARY_DIR}/asm)
 set(XIAOYU_LLVM_ASM_DIR ${CMAKE_BINARY_DIR}/asm-llvm)
-file(MAKE_DIRECTORY ${XIAOYU_ASM_DIR} ${XIAOYU_LLVM_ASM_DIR})
+set(XIAOYU_STACK_ASM_DIR ${CMAKE_BINARY_DIR}/asm-stack)
+file(MAKE_DIRECTORY ${XIAOYU_ASM_DIR} ${XIAOYU_LLVM_ASM_DIR}
+  ${XIAOYU_STACK_ASM_DIR})
 
 file(GLOB RISCV_FILES
   ${CMAKE_CURRENT_SOURCE_DIR}/codegen/*.xy
@@ -184,6 +186,19 @@ foreach(sample ${RISCV_FILES})
       -DSOURCE=${sample}
       -DOUTPUT_DIR=${XIAOYU_LLVM_ASM_DIR}
       -DLLVM_ASM=ON
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/run_riscv_test.cmake
+  )
+  # and once more with every value on the stack
+  add_test(
+    NAME ${prefix}_noregalloc_${name}
+    COMMAND ${CMAKE_COMMAND}
+      -DXIAOYU=$<TARGET_FILE:xiaoyu>
+      -DCC=${XIAOYU_RISCV_CC_PATH}
+      -DQEMU=${XIAOYU_QEMU}
+      -DSYSROOT=${riscv_sysroot}
+      -DSOURCE=${sample}
+      -DOUTPUT_DIR=${XIAOYU_STACK_ASM_DIR}
+      -DEXTRA=--no-regalloc
       -P ${CMAKE_CURRENT_SOURCE_DIR}/run_riscv_test.cmake
   )
 endforeach()

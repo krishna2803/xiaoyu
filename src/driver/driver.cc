@@ -106,7 +106,8 @@ std::optional<std::string> lower_to_riscv(const std::string &ir,
     return std::nullopt;
   }
   std::string error;
-  std::optional<std::string> assembly = riscv::emit_assembly(*module, error);
+  std::optional<std::string> assembly = riscv::emit_assembly(
+      *module, error, {.allocate_registers = options.allocate_registers});
   if (!assembly) {
     report(options.input + ": riscv backend: " + error);
   }
@@ -156,6 +157,7 @@ void print_usage() {
                "-S)\n"
                "  --passes=a,b       run these passes instead of the default "
                "ones\n"
+               "  --no-regalloc      keep every value on the stack (with -S)\n"
                "  -S                 write RISC-V (rv64) assembly instead of "
                "LLVM IR\n"
                "  --llvm-asm         with -S, also write LLVM's assembly to "
@@ -184,6 +186,8 @@ std::optional<Options> parse_options(int argc, char **argv) {
       options.stage = Stage::Lex;
     } else if (arg == "--parse") {
       options.stage = Stage::Parse;
+    } else if (arg == "--no-regalloc") {
+      options.allocate_registers = false;
     } else if (arg == "-O0") {
       options.optimize = false;
     } else if (arg.starts_with("--passes=")) {
