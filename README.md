@@ -11,6 +11,7 @@ It is still being worked on, so expect rough edges.
 - Syntax that looks a lot like Rust
 - LLVM IR as the intermediate code
 - RISC-V (rv64) backend written from scratch, no LLVM libraries
+- Linear scan register allocation
 
 See [LANG_REF.md](LANG_REF.md) for the language reference.
 
@@ -53,6 +54,7 @@ cmake --build build
 ./build/xiaoyu --parse program.xy         # parse, then print the token table
 ./build/xiaoyu -S program.xy              # writes program.s (RISC-V)
 ./build/xiaoyu -S program.ll              # same, starting from LLVM IR
+./build/xiaoyu -S --no-regalloc program.xy # every value on the stack
 ./build/xiaoyu --opt program.xy           # program.opt.ll, IR after the optim passes
 
 lli program.ll                            # run the IR directly
@@ -151,6 +153,14 @@ Or with `llc`:
 llc -mtriple=riscv64-unknown-linux-gnu -mattr=+m,+a,+f,+d,+c program.ll -o program.llvm.s
 ```
 
+# Register allocation
+
+The backend keeps values in the callee-saved registers `s1` to `s11` and
+`fs0` to `fs11`, picked by linear scan over live intervals
+(`src/riscv/regalloc.cc`). Calls can't clobber those, and a function saves
+the ones it uses in its prologue. Values that don't fit stay in their stack
+slot. `--no-regalloc` turns it off.
+
 # Testing
 
 ```sh
@@ -169,8 +179,10 @@ ctest --test-dir build --output-on-failure
 | `tests/backend` | hand-written `.ll` the front end can't produce yet, under QEMU |
 | both, `--llvm-asm` | LLVM's assembly prints the same thing |
 | both, `--opt` | optimised IR still runs under `lli` |
+| both, `--no-regalloc` | same programs with every value on the stack |
 | `tests/abi` | calls with more arguments than registers, half built by xiaoyu and half by LLVM |
 | `tests/riscv/args_test.cc` | which register or stack slot each argument lands in |
+| `tests/riscv/regalloc_test.cc` | live intervals, spilling and saved registers |
 | `tests/optim/dce_test.cc` | what `dce` removes and what it has to keep |
 
 # TODO
@@ -179,6 +191,7 @@ ctest --test-dir build --output-on-failure
 - [x] Semantic analysis
 - [x] LLVM IR generation
 - [x] RISC-V backend
+- [x] Register allocation
 - [x] Dead code elimination
 - [ ] More optimisation passes
 - [x] Basic Arithmetic and Logical Operators
