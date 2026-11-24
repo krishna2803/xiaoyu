@@ -19,8 +19,9 @@ std::string compile(const std::string &text) {
   if (!module) {
     return "";
   }
-  std::optional<std::string> assembly =
-      xiaoyu::riscv::emit_assembly(*module, error);
+  // without register allocation every argument visibly lands in a slot
+  std::optional<std::string> assembly = xiaoyu::riscv::emit_assembly(
+      *module, error, {.allocate_registers = false});
   EXPECT_TRUE(assembly) << error;
   return assembly.value_or("");
 }

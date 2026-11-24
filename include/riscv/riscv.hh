@@ -9,7 +9,12 @@
 
 namespace xiaoyu::riscv {
 
+struct Options {
+  bool allocate_registers = true;
+};
+
 std::optional<std::string> emit_assembly(const ir::Module &module,
-                                         std::string &error);
+                                         std::string &error,
+                                         Options options = {});
 
 } // namespace xiaoyu::riscv

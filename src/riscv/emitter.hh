@@ -1,9 +1,11 @@
-// every ssa value gets a stack slot and goes through t0-t3 / ft0-ft1 for
-// each instruction. no register allocation yet, t6 is for big offsets
+// values live in an s/fs register from regalloc.cc or in a stack slot, and
+// go through t0-t3 / ft0-ft1 for each instruction. t6 is for big offsets
 
 #pragma once
 
 #include "ir/ir.hh"
+#include "riscv/regalloc.hh"
+#include "riscv/riscv.hh"
 
 #include <cstdint>
 #include <format>
@@ -30,7 +32,8 @@ struct CallLayout {
 
 class Emitter {
 public:
-  explicit Emitter(const ir::Module &module) : module_(module) {}
+  Emitter(const ir::Module &module, Options options)
+      : module_(module), options_(options) {}
 
   bool run();
   const std::string &output() const { return out_; }
@@ -87,6 +90,10 @@ private:
                          bool sret) const;
   std::string callee_symbol(const ir::Function &function);
 
+  std::string_view use(const ir::Value *value, std::string_view scratch);
+  std::string_view def(const ir::Value *value, std::string_view scratch);
+  void commit(const ir::Value *value, std::string_view reg,
+              bool normal = false);
   void load_bits(std::string_view reg, const ir::Value *value);
   void load_fp(std::string_view reg, const ir::Value *value);
   void store_bits(std::string_view reg, const ir::Value *value);
@@ -102,9 +109,11 @@ private:
                   std::int64_t offset);
   void zero_extend(std::string_view reg, unsigned bits);
   std::int64_t slot(const ir::Value *value) const;
+  std::string_view reg_of(const ir::Value *value) const;
   bool is_alloca(const ir::Value *value) const;
 
   const ir::Module &module_;
+  Options options_;
   std::string out_;
   std::string error_;
   std::string_view section_;
@@ -115,6 +124,8 @@ private:
   const ir::Function *function_ = nullptr;
   unsigned function_index_ = 0;
   std::unordered_map<const ir::Value *, std::int64_t> slots_;
+  Allocation allocation_;
+  std::vector<std::pair<std::string_view, std::int64_t>> saved_;
   std::unordered_map<const ir::Instruction *, std::int64_t> shadows_;
   std::unordered_map<const ir::BasicBlock *, std::string> labels_;
   std::int64_t frame_size_ = 0;

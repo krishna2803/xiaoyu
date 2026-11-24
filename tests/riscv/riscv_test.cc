@@ -44,15 +44,17 @@ TEST(Riscv, OnlyExternalFunctionsAreGlobal) {
 }
 
 TEST(Riscv, UsesWordInstructionsForI32) {
-  std::string assembly = compile("define i32 @f(i32 %a, i32 %b) {\n"
+  std::string assembly = compile("define i32 @f(i32 %a, i32 %b, i64 %c) {\n"
                                  "  %s = add i32 %a, %b\n"
                                  "  %q = sdiv i32 %s, %b\n"
-                                 "  %w = add i64 1, 2\n"
-                                 "  ret i32 %q\n"
+                                 "  %w = add i64 %c, %c\n"
+                                 "  %x = trunc i64 %w to i32\n"
+                                 "  %y = add i32 %q, %x\n"
+                                 "  ret i32 %y\n"
                                  "}\n");
-  EXPECT_TRUE(contains(assembly, "addw t0, t0, t1"));
-  EXPECT_TRUE(contains(assembly, "divw t0, t0, t1"));
-  EXPECT_TRUE(contains(assembly, "add t0, t0, t1"));
+  EXPECT_TRUE(contains(assembly, "\taddw ")) << assembly;
+  EXPECT_TRUE(contains(assembly, "\tdivw ")) << assembly;
+  EXPECT_TRUE(contains(assembly, "\tadd ")) << assembly;
 }
 
 TEST(Riscv, VariadicDoublesGoInIntegerRegisters) {

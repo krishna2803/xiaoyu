@@ -2,13 +2,13 @@
 # with CC for riscv64 and runs it under QEMU, then compares stdout against
 # the `.out` file next to SOURCE. A `.in` file, if present, is fed to stdin.
 # With LLVM_ASM set, `--llvm-asm` also writes LLVM's assembly for the same
-# IR, and that program has to print the same thing.
+# IR, and that program has to print the same thing. EXTRA goes to xiaoyu.
 
 get_filename_component(name ${SOURCE} NAME_WE)
 get_filename_component(dir ${SOURCE} DIRECTORY)
 set(asm ${OUTPUT_DIR}/${name}.s)
 
-set(flags -S)
+set(flags -S ${EXTRA})
 if(LLVM_ASM)
   list(APPEND flags --llvm-asm)
 endif()
