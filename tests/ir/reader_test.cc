@@ -101,6 +101,7 @@ TEST(IrReader, ReadsStructsAndConstants) {
       "  store %struct.point { i32 3, i32 -4 }, ptr %p, align 4\n"
       "  store float f0x3EAAAAAB, ptr %p, align 4\n"
       "  store double 2.500000e+00, ptr %p, align 8\n"
+      "  store double f0x400921FB53C8D4F1, ptr %p, align 8\n"
       "  ret void\n"
       "}\n");
   ASSERT_TRUE(module);
@@ -120,6 +121,9 @@ TEST(IrReader, ReadsStructsAndConstants) {
   const auto *third = static_cast<const xiaoyu::ir::Constant *>(
       block->instructions[1]->operands[0]);
   EXPECT_FLOAT_EQ(static_cast<float>(third->float_value), 1.0f / 3.0f);
+  const auto *pi = static_cast<const xiaoyu::ir::Constant *>(
+      block->instructions[3]->operands[0]);
+  EXPECT_DOUBLE_EQ(pi->float_value, 3.14159265);
 }
 
 TEST(IrReader, LayoutMatchesRv64) {

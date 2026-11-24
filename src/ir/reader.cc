@@ -288,7 +288,7 @@ private:
       pos_ += 3;
       return make(Tok::Ellipsis);
     }
-    // newer llvm prints float constants as their 32 bit pattern, f0x...
+    // newer llvm prints some float constants as their bit pattern, f0x...
     if (c == 'f' && peek(1) == '0' && peek(2) == 'x') {
       std::size_t start = pos_;
       pos_ += 3;
@@ -1158,14 +1158,17 @@ Value *Reader::parse_constant(const Type *type) {
     std::string text = advance().text;
     double value = 0.0;
     if (text.starts_with("f0x")) {
-      std::uint32_t bits = 0;
+      // the raw bits of the type: 8 hex digits for float, 16 for double
+      std::uint64_t bits = 0;
       auto [end, ec] =
           std::from_chars(text.data() + 3, text.data() + text.size(), bits, 16);
       if (ec != std::errc{} || end != text.data() + text.size()) {
         fail(std::format("bad float '{}'", text));
         return nullptr;
       }
-      value = std::bit_cast<float>(bits);
+      value = text.size() - 3 > 8
+                  ? std::bit_cast<double>(bits)
+                  : std::bit_cast<float>(static_cast<std::uint32_t>(bits));
     } else if (text.starts_with("0x")) {
       std::uint64_t bits = 0;
       auto [end, ec] =
