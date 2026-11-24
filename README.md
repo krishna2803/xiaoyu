@@ -12,6 +12,8 @@ It is still being worked on, so expect rough edges.
 - LLVM IR as the intermediate code
 - RISC-V (rv64) backend written from scratch, no LLVM libraries
 - Linear scan register allocation
+- Optimisation passes: mem2reg, constant folding, CSE, DSE and DCE
+- One `./run.sh` builds and tests it on Arch, Ubuntu 22.04/24.04 and WSL
 
 See [LANG_REF.md](LANG_REF.md) for the language reference.
 
@@ -104,39 +106,30 @@ protected:
 - `dce`: removes unreachable blocks, write-only locals and unused values.
   Calls always stay.
 
-## Comparing with LLVM
+# Comparing with LLVM
 
-Run LLVM's `opt` on the same IR and diff:
+## Passes
+
+Run both on the same IR like so:
 
 ```sh
-./build/xiaoyu program.xy                          # program.ll, nothing removed
-./build/xiaoyu --opt program.xy                    # program.opt.ll, after dce
-opt -S -passes=adce program.ll -o program.adce.ll  # LLVM's version
-diff -u program.adce.ll program.opt.ll
+./build/xiaoyu program.xy                    # program.ll, no passes
+./build/xiaoyu --opt program.xy              # program.opt.ll, default passes
+opt -S -passes='mem2reg,instsimplify,early-cse,dse,adce' program.ll -o program.llvm.ll
+diff -u program.llvm.ll program.opt.ll
 ```
-
-Matching LLVM passes: `mem2reg` → `mem2reg`, `constfold` → `instsimplify`, `cse` → `early-cse`, `dse` → `dse`, `dce` → `adce`.
 
 One pass at a time:
 
 ```sh
-./build/xiaoyu --opt --passes=mem2reg,constfold,cse program.xy
-opt -S -passes='mem2reg,early-cse' program.ll -o program.llvm.ll
+./build/xiaoyu --opt --passes=mem2reg program.xy
+opt -S -passes=mem2reg program.ll -o program.llvm.ll
 diff -u program.llvm.ll program.opt.ll
 ```
 
-Same for the assembly:
+Matching LLVM passes: `mem2reg` → `mem2reg`, `constfold` → `instsimplify`, `cse` → `early-cse`, `dse` → `dse`, `dce` → `adce`.
 
-```sh
-./build/xiaoyu -S -O0 -o program.O0.s program.xy   # no passes
-./build/xiaoyu -S program.xy                       # with dce
-diff -u program.O0.s program.s
-
-./build/xiaoyu -S --llvm-asm program.adce.ll       # both backends on LLVM's output
-diff -u program.adce.llvm.s program.adce.s
-```
-
-# Comparing with LLVM's assembly
+## Assembly
 
 `--llvm-asm` also writes LLVM's assembly for the same IR:
 
@@ -153,6 +146,17 @@ Or with `llc`:
 llc -mtriple=riscv64-unknown-linux-gnu -mattr=+m,+a,+f,+d,+c program.ll -o program.llvm.s
 ```
 
+With and without the passes, and both backends on IR LLVM already optimised:
+
+```sh
+./build/xiaoyu -S -O0 -o program.O0.s program.xy  # no passes
+./build/xiaoyu -S program.xy                      # with passes
+diff -u program.O0.s program.s
+
+./build/xiaoyu -S --llvm-asm program.llvm.ll      # both backends, LLVM's IR
+diff -u program.llvm.llvm.s program.llvm.s
+```
+
 # Register allocation
 
 The backend keeps values in the callee-saved registers `s1` to `s11` and
@@ -164,8 +168,8 @@ slot. `--no-regalloc` turns it off.
 # Testing
 
 ```sh
-./run.sh                     # install missing dependencies, build, run ctest
-./run.sh ./build/xiaoyu      # run every .xy test case with the given executable
+./run.sh                     # install what is missing, build, run ctest
+./run.sh ./build/xiaoyu      # run every test file with that executable
 ctest --test-dir build --output-on-failure
 ```
 
@@ -180,10 +184,11 @@ ctest --test-dir build --output-on-failure
 | both, `--llvm-asm` | LLVM's assembly prints the same thing |
 | both, `--opt` | optimised IR still runs under `lli` |
 | both, `--no-regalloc` | same programs with every value on the stack |
+| both, `--passes=<one>` | each pass on its own |
 | `tests/abi` | calls with more arguments than registers, half built by xiaoyu and half by LLVM |
 | `tests/riscv/args_test.cc` | which register or stack slot each argument lands in |
 | `tests/riscv/regalloc_test.cc` | live intervals, spilling and saved registers |
-| `tests/optim/dce_test.cc` | what `dce` removes and what it has to keep |
+| `tests/optim/*_test.cc` | what each pass removes and keeps |
 
 # TODO
 - [x] Lexer
@@ -192,8 +197,7 @@ ctest --test-dir build --output-on-failure
 - [x] LLVM IR generation
 - [x] RISC-V backend
 - [x] Register allocation
-- [x] Dead code elimination
-- [ ] More optimisation passes
+- [x] Optimisation passes: mem2reg, constant folding, CSE, DSE, DCE
 - [x] Basic Arithmetic and Logical Operators
 - [x] `if` - `else`
 - [x] Arrays
