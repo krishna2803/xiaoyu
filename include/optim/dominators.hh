@@ -9,6 +9,7 @@
 
 namespace xiaoyu::optim {
 
+// dominators, frontiers and predecessors of the reachable blocks
 class DominatorTree {
 public:
   explicit DominatorTree(const ir::Function &function);
@@ -27,6 +28,7 @@ public:
   const ir::BasicBlock *entry() const { return order_.front(); }
 
 private:
+  // what is known about one block
   struct Node {
     unsigned postorder = 0;
     unsigned pre = 0;

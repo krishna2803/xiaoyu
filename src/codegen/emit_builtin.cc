@@ -63,6 +63,8 @@ std::string_view scan_conversion(const Type *type) {
 
 } // namespace
 
+// cwrite/cwriteln: one printf with a format string built from the argument
+// types
 llvm::Value *Generator::emit_write(const std::vector<Expr> &args,
                                    bool newline) {
   std::string format;

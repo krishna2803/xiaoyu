@@ -19,6 +19,7 @@ bool is_alloca(const ir::Value *value) {
          static_cast<const Instruction *>(value)->opcode == Opcode::Alloca;
 }
 
+// deletes blocks the entry can't reach and their phi entries
 bool remove_unreachable_blocks(ir::Function &function) {
   std::unordered_set<const ir::BasicBlock *> reachable;
   std::vector<const ir::BasicBlock *> work{function.blocks.front().get()};
@@ -93,6 +94,7 @@ bool is_root(const Instruction &inst,
   return inst.is_terminator() || inst.opcode == Opcode::Call;
 }
 
+// marks what calls, stores and branches need, deletes the rest
 bool sweep_dead_values(ir::Function &function) {
   std::unordered_set<const ir::Value *> write_only =
       write_only_allocas(function);

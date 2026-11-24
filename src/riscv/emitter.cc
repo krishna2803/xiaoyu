@@ -207,6 +207,7 @@ void Emitter::emit_bytes(const std::string &bytes) {
   emit("{} \"{}\"", terminated ? ".asciz" : ".ascii", escaped);
 }
 
+// data directives for a constant, with padding between struct fields
 void Emitter::emit_initializer(const ir::Value *value, const ir::Type *type) {
   std::uint64_t size = ir::size_of(type);
   switch (value->kind) {
@@ -302,6 +303,7 @@ CallLayout Emitter::layout_call(const ir::Type *signature,
   return layout;
 }
 
+// decides where every value, phi shadow and saved register lives
 void Emitter::layout_frame(const ir::Function &function) {
   slots_.clear();
   shadows_.clear();
@@ -395,6 +397,7 @@ void Emitter::emit_function(const ir::Function &function) {
   function_ = nullptr;
 }
 
+// makes the frame, saves registers, moves arguments into place
 void Emitter::emit_prologue(const ir::Function &function) {
   if (fits_imm12(-frame_size_)) {
     emit("addi sp, sp, {}", -frame_size_);

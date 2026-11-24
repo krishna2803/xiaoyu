@@ -6,6 +6,7 @@
 
 namespace xiaoyu::optim {
 
+// dead code elimination pass, see dce.cc
 class Dce : public FunctionPass {
 public:
   std::string_view name() const override { return "dce"; }

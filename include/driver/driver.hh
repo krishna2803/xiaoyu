@@ -7,6 +7,7 @@ namespace xiaoyu {
 
 enum class Stage { Lex, Parse, Ir, Opt, Asm };
 
+// everything the command line can ask for
 struct Options {
   Stage stage = Stage::Ir;
   std::string input;

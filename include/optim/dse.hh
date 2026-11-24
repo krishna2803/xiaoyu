@@ -6,6 +6,7 @@
 
 namespace xiaoyu::optim {
 
+// dead store elimination pass, see dse.cc
 class DeadStoreElimination : public FunctionPass {
 public:
   std::string_view name() const override { return "dse"; }

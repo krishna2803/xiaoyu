@@ -13,6 +13,7 @@
 
 namespace xiaoyu {
 
+// every token xiaoyu has
 enum class TokenKind {
   Eof,
   Identifier,
@@ -93,6 +94,7 @@ enum class TokenKind {
   OpBacktick,
 };
 
+// one token with its text and where it starts
 struct Token {
   TokenKind kind = TokenKind::Eof;
   std::string lexeme;
@@ -131,6 +133,7 @@ constexpr std::optional<TokenKind> keyword_kind(std::string_view ident) {
   return std::nullopt;
 }
 
+// name of a token kind for the token table and error messages
 constexpr std::string_view to_string(TokenKind kind) {
   switch (kind) {
   case TokenKind::Eof:

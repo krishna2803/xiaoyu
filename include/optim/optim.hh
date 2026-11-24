@@ -12,6 +12,7 @@
 
 namespace xiaoyu::optim {
 
+// every pass derives from this
 class Pass {
 public:
   virtual ~Pass() = default;
@@ -30,6 +31,7 @@ protected:
   virtual bool run_on(ir::Function &function) = 0;
 };
 
+// runs a list of passes in order
 class PassManager {
 public:
   void add(std::unique_ptr<Pass> pass);

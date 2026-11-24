@@ -16,6 +16,7 @@
 
 namespace xiaoyu {
 
+// type checks the program and annotates the ast for codegen
 class Sema {
 public:
   Sema(TypeContext &types, std::string_view filename);
@@ -27,16 +28,19 @@ private:
 
   enum class Place { None, Immutable, Mutable };
 
+  // per loop, so a loop without break counts as returning
   struct Loop {
     bool has_break = false;
   };
 
+  // the function being checked
   struct Function {
     const Type *result = nullptr;
     std::size_t scope_base = 0;
     std::vector<Loop> loops;
   };
 
+  // a struct declaration and its type while they get defined
   struct StructEntry {
     StructDecl *decl = nullptr;
     Type *type = nullptr;

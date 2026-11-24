@@ -22,6 +22,7 @@ using xiaoyu::TypeContext;
 
 namespace {
 
+// a program checked by sema, with its errors
 struct Checked {
   TypeContext types{64};
   Program program;

@@ -9,6 +9,7 @@
 namespace xiaoyu {
 namespace {
 
+// name, width and signedness of each int kind
 struct IntInfo {
   IntKind kind;
   const char *name;
@@ -127,6 +128,7 @@ std::uint64_t max_int_value(const Type *type) {
   return bits >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << bits) - 1;
 }
 
+// a type the way error messages print it
 std::string to_string(const Type *type) {
   if (type == nullptr) {
     return "<error>";

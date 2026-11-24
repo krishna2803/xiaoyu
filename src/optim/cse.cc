@@ -32,6 +32,7 @@ struct Key {
   bool operator==(const Key &) const = default;
 };
 
+// hash for Key
 struct KeyHash {
   std::size_t operator()(const Key &key) const {
     std::size_t seed = static_cast<std::size_t>(key.opcode) * 31 +
@@ -135,6 +136,7 @@ Key key_of(const Instruction &inst) {
   return key;
 }
 
+// a load is the same when the pointer and the type are
 struct LoadKey {
   const Value *pointer = nullptr;
   const ir::Type *type = nullptr;
@@ -142,6 +144,7 @@ struct LoadKey {
   bool operator==(const LoadKey &) const = default;
 };
 
+// hash for LoadKey
 struct LoadKeyHash {
   std::size_t operator()(const LoadKey &key) const {
     return std::hash<const void *>{}(key.pointer) * 31 +
@@ -149,6 +152,7 @@ struct LoadKeyHash {
   }
 };
 
+// a remembered load value and the memory generation it was read in
 struct Known {
   Value *value = nullptr;
   unsigned generation = 0;
@@ -185,6 +189,7 @@ Value *Eliminator::resolve(Value *value) const {
   return value;
 }
 
+// walks the dominator tree, reusing whatever is still available
 bool Eliminator::run() {
   struct Scope {
     const BasicBlock *block;

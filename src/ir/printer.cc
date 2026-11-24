@@ -43,6 +43,7 @@ std::string quoted(char sigil, std::string_view name) {
   return text + '"';
 }
 
+// spelling of the binary and cast opcodes
 std::string_view opcode_name(Opcode opcode) {
   switch (opcode) {
   case Opcode::Add:
@@ -110,6 +111,7 @@ std::string_view opcode_name(Opcode opcode) {
   }
 }
 
+// spelling of a predicate
 std::string_view predicate_name(Predicate predicate) {
   switch (predicate) {
   case Predicate::Eq:
@@ -164,6 +166,7 @@ std::string_view predicate_name(Predicate predicate) {
   return "";
 }
 
+// prints one module to .ll text
 class Printer {
 public:
   explicit Printer(const Module &module) : module_(module) {}
@@ -188,6 +191,7 @@ private:
   std::unordered_map<const BasicBlock *, std::string> blocks_;
 };
 
+// a type as llvm writes it
 std::string Printer::type(const Type *t) const {
   switch (t->kind) {
   case TypeKind::Void:
@@ -231,6 +235,7 @@ std::string Printer::type(const Type *t) const {
   return "void";
 }
 
+// a constant as llvm writes it, floats as hex
 std::string Printer::constant(const Constant *c) const {
   switch (c->kind) {
   case ValueKind::Int:
@@ -330,6 +335,7 @@ void Printer::number_function(const Function &function) {
   }
 }
 
+// header, struct types, globals, definitions, then declarations
 std::string Printer::print() {
   if (!module_.source_filename.empty()) {
     out_ += std::format("source_filename = \"{}\"\n", module_.source_filename);
@@ -395,6 +401,7 @@ void Printer::print_global(const Global &global) {
   out_ += '\n';
 }
 
+// declare line, or define with its blocks
 void Printer::print_function(const Function &function) {
   const Type *signature = function.signature;
   if (function.declaration) {
@@ -433,6 +440,7 @@ void Printer::print_function(const Function &function) {
   out_ += "}\n";
 }
 
+// one instruction in llvm syntax
 void Printer::print_instruction(const Instruction &inst) {
   if (!inst.type->is_void()) {
     out_ += locals_.at(&inst) + " = ";

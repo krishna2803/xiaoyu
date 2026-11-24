@@ -43,6 +43,7 @@ constexpr char escaped_char(char c) {
 
 } // namespace
 
+// value of an int lexeme, separators and suffix stripped
 IntLiteralValue decode_int_literal(std::string_view lexeme) {
   IntLiteralValue result;
   std::uint64_t radix = 10;

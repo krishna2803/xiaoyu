@@ -19,6 +19,7 @@ struct Type;
 struct FunDecl;
 struct EnumDecl;
 
+// binary operators, compound assignments included
 enum class BinOp {
   Add,
   Sub,
@@ -86,6 +87,7 @@ constexpr BinOp compound_base(BinOp op) {
   }
 }
 
+// how an operator is written, for error messages
 constexpr std::string_view spelling(BinOp op) {
   switch (op) {
   case BinOp::Add:
@@ -167,6 +169,7 @@ constexpr std::optional<Builtin> builtin_named(std::string_view name) {
   return std::nullopt;
 }
 
+// a type as written in the source, resolved by sema
 struct TypeExpr {
   enum class Kind { Primitive, Named, Array, Fun };
 
@@ -181,6 +184,7 @@ struct TypeExpr {
   std::unique_ptr<TypeExpr> result;
 };
 
+// a local or parameter, sema fills in its type
 struct Variable {
   std::string name;
   bool mut = false;
@@ -188,13 +192,16 @@ struct Variable {
   const Type *type = nullptr;
 };
 
+// an expression, one of the node structs below plus its type after sema
 struct Expr {
+  // number, string, char, true/false or nil
   struct Literal {
     Token token;
     std::uint64_t int_value = 0;
     double float_value = 0.0;
     std::string string_value;
   };
+  // a name, sema points it at what it refers to
   struct Name {
     using Target = std::variant<std::monostate, const Variable *,
                                 const FunDecl *, const EnumDecl *, Builtin>;
@@ -202,30 +209,36 @@ struct Expr {
     std::string name;
     Target target;
   };
+  // a op b
   struct Binary {
     BinOp op = BinOp::Add;
     std::unique_ptr<Expr> left;
     std::unique_ptr<Expr> right;
   };
+  // op a
   struct Unary {
     UnOp op = UnOp::Neg;
     std::unique_ptr<Expr> operand;
   };
+  // c ? a : b
   struct Ternary {
     std::unique_ptr<Expr> cond;
     std::unique_ptr<Expr> then_expr;
     std::unique_ptr<Expr> else_expr;
   };
+  // f(a, b) or f a b, builtin is set for cwrite and friends
   struct Call {
     std::unique_ptr<Expr> callee;
     std::vector<Expr> args;
     bool juxtaposition = false;
     std::optional<Builtin> builtin;
   };
+  // a[i]
   struct Index {
     std::unique_ptr<Expr> base;
     std::unique_ptr<Expr> index;
   };
+  // a.b, a struct field or an enum variant
   struct Field {
     enum class Kind { Unresolved, StructMember, EnumVariant, ModuleMember };
 
@@ -236,17 +249,21 @@ struct Expr {
     bool through_ref = false;
     Builtin builtin = Builtin::Write;
   };
+  // a as T
   struct As {
     std::unique_ptr<Expr> operand;
     TypeExpr type;
   };
+  // mut name { a, b }
   struct StructLit {
     std::string name;
     std::vector<Expr> fields;
   };
+  // [a, b, c]
   struct ArrayLit {
     std::vector<Expr> elements;
   };
+  // new T, new [T; n] or new T { ... }
   struct New {
     TypeExpr type;
     std::unique_ptr<Expr> count;
@@ -254,6 +271,7 @@ struct Expr {
     bool has_fields = false;
     const Type *allocated = nullptr;
   };
+  // an anonymous fun, stored as a full FunDecl
   struct Lambda {
     std::unique_ptr<FunDecl> fun;
   };
@@ -274,47 +292,58 @@ struct Expr {
 
 struct Block;
 
+// a statement, one of the node structs below
 struct Stmt {
+  // let [mut] name[: T] [= init];
   struct Let {
     Variable var;
     std::optional<TypeExpr> type;
     std::optional<Expr> init;
   };
+  // one elif branch
   struct ElseIf {
     Expr cond;
     std::unique_ptr<Block> body;
   };
+  // if / elif / else
   struct If {
     Expr cond;
     std::unique_ptr<Block> then_block;
     std::vector<ElseIf> elifs;
     std::unique_ptr<Block> else_block;
   };
+  // loop or loop until c
   struct Loop {
     std::optional<Expr> until;
     std::unique_ptr<Block> body;
   };
+  // one arm of a match, a value or _
   struct MatchArm {
     Token pattern;
     std::unique_ptr<Block> body;
     bool is_default = false;
     std::uint64_t value = 0;
   };
+  // match value { arms }
   struct Match {
     Expr scrutinee;
     std::vector<MatchArm> arms;
   };
+  // return [value];
   struct Return {
     std::optional<Expr> value;
   };
   struct Break {};
   struct Continue {};
+  // a { block } on its own
   struct Nested {
     std::unique_ptr<Block> block;
   };
+  // free pointer;
   struct Free {
     Expr pointer;
   };
+  // an expression used as a statement
   struct ExprStmt {
     Expr expr;
   };
@@ -332,22 +361,26 @@ struct Stmt {
   Stmt &operator=(const Stmt &) = delete;
 };
 
+// { statements }
 struct Block {
   SourceLocation location;
   std::vector<Stmt> items;
 };
 
+// import a.b;
 struct Import {
   std::vector<std::string> path;
   SourceLocation location;
 };
 
+// one field of a struct declaration
 struct FieldDecl {
   std::string name;
   TypeExpr type;
   SourceLocation location;
 };
 
+// struct name { fields }
 struct StructDecl {
   std::string name;
   std::vector<FieldDecl> fields;
@@ -355,11 +388,13 @@ struct StructDecl {
   const Type *type = nullptr;
 };
 
+// one variant of an enum
 struct EnumVariant {
   std::string name;
   SourceLocation location;
 };
 
+// enum name { variants }
 struct EnumDecl {
   std::string name;
   std::vector<EnumVariant> variants;
@@ -367,11 +402,13 @@ struct EnumDecl {
   const Type *type = nullptr;
 };
 
+// one function parameter
 struct Param {
   Variable var;
   TypeExpr type;
 };
 
+// a function, sema fills in its type
 struct FunDecl {
   std::string name;
   std::vector<Param> params;
@@ -384,6 +421,7 @@ struct FunDecl {
 
 using Item = std::variant<Import, StructDecl, EnumDecl, FunDecl>;
 
+// the whole file: imports, structs, enums and functions
 struct Program {
   std::vector<Item> items;
 };

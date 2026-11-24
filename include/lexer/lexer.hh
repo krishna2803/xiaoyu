@@ -13,11 +13,13 @@
 
 namespace xiaoyu {
 
+// tokens plus every error found while lexing
 struct LexResult {
   std::vector<Token> tokens;
   std::vector<Diagnostic> errors;
 };
 
+// hand written lexer, walks the source with peek/advance/match
 class Lexer {
 public:
   Lexer(std::string_view source, std::string_view filename);

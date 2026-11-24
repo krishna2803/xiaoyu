@@ -218,6 +218,7 @@ Import Parser::parse_import() {
   return item;
 }
 
+// struct name { field: type; ... }
 StructDecl Parser::parse_struct() {
   StructDecl item;
   item.location = advance().location;
@@ -319,6 +320,7 @@ Param Parser::parse_param() {
   return param;
 }
 
+// a type: names, arrays, ref, opt ref and fun types
 TypeExpr Parser::parse_type() {
   TypeExpr type;
   type.location = peek().location;
@@ -415,6 +417,7 @@ Stmt Parser::parse_let() {
   return stmt;
 }
 
+// one statement, chosen by its first token
 Stmt Parser::parse_statement() {
   switch (peek().kind) {
   case TokenKind::KwIf:
@@ -816,6 +819,7 @@ Expr Parser::parse_postfix() {
   return call;
 }
 
+// calls, indexing and field access after a primary
 Expr Parser::parse_postfix_core() {
   Expr expr = parse_primary();
   for (;;) {
@@ -881,6 +885,7 @@ std::vector<Expr> Parser::parse_comma_exprs(TokenKind close) {
   return exprs;
 }
 
+// literals, names, parentheses, struct and array literals, new, lambdas
 Expr Parser::parse_primary() {
   Expr expr;
   expr.location = peek().location;

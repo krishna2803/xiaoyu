@@ -86,6 +86,7 @@ Type *TypeTable::named_struct(const std::string &name) {
   return it->second;
 }
 
+// alignment of a type on rv64
 std::uint64_t align_of(const Type *type) {
   switch (type->kind) {
   case TypeKind::Int:

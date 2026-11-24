@@ -149,6 +149,7 @@ void Folder::compute_reachable() {
   }
 }
 
+// two int constants in, one int constant out, unless it would be undefined
 Value *Folder::fold_int_binary(const Instruction &inst) {
   const Constant *a = as_int(inst.operands[0]);
   const Constant *b = as_int(inst.operands[1]);
@@ -199,6 +200,7 @@ Value *Folder::fold_int_binary(const Instruction &inst) {
   }
 }
 
+// x + 0, x * 1, x * 0, x - x and friends
 Value *Folder::fold_int_identity(const Instruction &inst) {
   Value *lhs = inst.operands[0];
   Value *rhs = inst.operands[1];
@@ -269,6 +271,7 @@ Value *Folder::fold_int_identity(const Instruction &inst) {
   }
 }
 
+// float math on two constants, in the type's own precision
 Value *Folder::fold_float_binary(const Instruction &inst) {
   const Constant *a = as_float(inst.operands[0]);
   const Constant *b =
@@ -329,6 +332,7 @@ Value *Folder::fold_float_binary(const Instruction &inst) {
   return std::isnan(result) ? nullptr : float_constant(inst.type, result);
 }
 
+// icmp on constants, x == x, and globals compared with null
 Value *Folder::fold_icmp(const Instruction &inst) {
   Value *lhs = inst.operands[0];
   Value *rhs = inst.operands[1];
@@ -406,6 +410,7 @@ Value *Folder::fold_icmp(const Instruction &inst) {
   return int_constant(i1, result ? 1 : 0);
 }
 
+// fcmp on constants, NaN counts as unordered
 Value *Folder::fold_fcmp(const Instruction &inst) {
   const Constant *a = as_float(inst.operands[0]);
   const Constant *b = as_float(inst.operands[1]);
@@ -468,6 +473,7 @@ Value *Folder::fold_fcmp(const Instruction &inst) {
   return int_constant(inst.type, result ? 1 : 0);
 }
 
+// casts of int and float constants, skips anything out of range
 Value *Folder::fold_cast(const Instruction &inst) {
   Value *value = inst.operands[0];
   const ir::Type *to = inst.type;
@@ -637,6 +643,7 @@ Value *Folder::fold_insert(const Instruction &inst) {
   return rebuild(rebuild, inst.operands[0], 0);
 }
 
+// the known result of an instruction, or nullptr
 Value *Folder::fold(const Instruction &inst) {
   switch (inst.opcode) {
   case Opcode::Add:
@@ -702,6 +709,7 @@ Value *Folder::fold(const Instruction &inst) {
   }
 }
 
+// branch or switch on a constant becomes a jump, phis get fixed
 bool Folder::fold_branch(BasicBlock &block) {
   Instruction *terminator = block.instructions.back().get();
   BasicBlock *dest = nullptr;

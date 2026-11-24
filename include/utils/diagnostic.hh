@@ -9,6 +9,7 @@
 
 namespace xiaoyu {
 
+// one error with where it happened
 struct Diagnostic {
   std::string filename;
   SourceLocation location;

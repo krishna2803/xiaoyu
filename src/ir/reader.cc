@@ -14,6 +14,7 @@
 namespace xiaoyu::ir {
 namespace {
 
+// token kinds of the .ll lexer
 enum class Tok {
   Word,
   LocalName,
@@ -41,6 +42,7 @@ enum class Tok {
   Bad,
 };
 
+// one .ll token
 struct Token {
   Tok kind = Tok::End;
   std::string text;
@@ -67,6 +69,7 @@ constexpr int hex_value(char c) {
   return -1;
 }
 
+// splits .ll text into tokens, skips comments and metadata lines
 class Lexer {
 public:
   explicit Lexer(std::string_view text) : text_(text) {}
@@ -171,6 +174,7 @@ private:
     return make(kind, std::move(text));
   }
 
+  // integers, decimal floats, 0x hex floats, and numeric labels like 5:
   Token number() {
     std::size_t start = pos_;
     if (peek() == '-' || peek() == '+') {
@@ -212,6 +216,7 @@ private:
     return make(is_float ? Tok::Float : Tok::Integer, std::move(text));
   }
 
+  // the next token, whatever it is
   Token next() {
     skip_space();
     line_start_ = false;
@@ -320,6 +325,7 @@ private:
   bool line_start_ = true;
 };
 
+// opcode spelling to opcode
 struct OpcodeName {
   std::string_view text;
   Opcode opcode;
@@ -343,6 +349,7 @@ constexpr OpcodeName kCasts[] = {
     {"inttoptr", Opcode::IntToPtr}, {"bitcast", Opcode::BitCast},
 };
 
+// predicate spelling to predicate
 struct PredicateName {
   std::string_view text;
   Predicate predicate;
@@ -393,6 +400,7 @@ bool is_flag(std::string_view text) {
   return false;
 }
 
+// recursive descent over the .ll tokens into an ir::Module
 class Reader {
 public:
   Reader(std::vector<Token> tokens, std::string &error)
@@ -573,6 +581,7 @@ std::unique_ptr<Module> Reader::read() {
   return std::move(module_);
 }
 
+// one top level item: header, type, global, function or attributes
 bool Reader::top_level() {
   if (match_word("source_filename")) {
     if (!expect(Tok::Equal, "'='") || !check(Tok::String)) {
@@ -719,6 +728,7 @@ bool Reader::parse_unsigned(std::uint64_t &out) {
   return true;
 }
 
+// a type, including arrays, structs and function types
 const Type *Reader::parse_type() {
   TypeTable &types = module_->types;
   const Type *type = nullptr;
@@ -842,6 +852,7 @@ bool Reader::parse_type_def() {
   return true;
 }
 
+// @name = [linkage] global|constant type init[, align n]
 bool Reader::parse_global() {
   auto *global = static_cast<Global *>(symbols_.at(advance().text));
   if (!expect(Tok::Equal, "'='")) {
@@ -885,6 +896,7 @@ bool Reader::parse_global() {
   return true;
 }
 
+// define or declare, with parameters and the body for a define
 bool Reader::parse_function(bool is_define) {
   bool internal = false;
   while (check(Tok::Word) && !is_type_start()) {
@@ -986,6 +998,7 @@ BasicBlock *Reader::parse_label() {
   return block(advance().text);
 }
 
+// the blocks of a function, checks every one ends in a terminator
 bool Reader::parse_body() {
   while (!check(Tok::RBrace)) {
     std::string name;
@@ -1043,6 +1056,7 @@ Value *Reader::local(const std::string &name, const Type *type) {
   return forward;
 }
 
+// swaps placeholders for values used before their definition
 bool Reader::resolve_forwards() {
   if (forwards_.empty()) {
     return true;
@@ -1096,6 +1110,7 @@ Value *Reader::parse_value(const Type *type) {
   return parse_constant(type);
 }
 
+// a constant of the given type: numbers, strings, aggregates, null, undef
 Value *Reader::parse_constant(const Type *type) {
   Module &module = *module_;
   const Token &token = peek();
@@ -1240,6 +1255,7 @@ Value *Reader::parse_constant(const Type *type) {
   }
 }
 
+// [%name =] operation, then align and metadata tails
 bool Reader::parse_instruction(BasicBlock *block) {
   std::string name;
   if (check(Tok::LocalName)) {
@@ -1274,6 +1290,7 @@ bool Reader::parse_instruction(BasicBlock *block) {
   return true;
 }
 
+// the instruction after the =, one branch per opcode
 Instruction *Reader::parse_operation(const std::string &name) {
   if (!check(Tok::Word)) {
     fail("expected an instruction");
@@ -1509,6 +1526,7 @@ Instruction *Reader::parse_operation(const std::string &name) {
   return nullptr;
 }
 
+// getelementptr, checks struct indices are constants in range
 Instruction *Reader::parse_gep(const std::string &name) {
   while (check(Tok::Word) && is_flag(peek().text)) {
     advance();
@@ -1567,6 +1585,7 @@ Instruction *Reader::parse_gep(const std::string &name) {
   return instruction.release();
 }
 
+// call, with or without an explicit function type
 Instruction *Reader::parse_call(const std::string &name) {
   while (check(Tok::Word) && !is_type_start()) {
     advance();
@@ -1687,6 +1706,7 @@ Instruction *Reader::parse_switch() {
   return instruction.release();
 }
 
+// extractvalue and insertvalue, works out the result type from the indices
 Instruction *Reader::parse_aggregate_op(Opcode opcode,
                                         const std::string &name) {
   Value *aggregate = parse_typed_value();

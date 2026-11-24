@@ -6,6 +6,7 @@
 
 namespace xiaoyu::optim {
 
+// constant folding pass, see constfold.cc
 class ConstantFolding : public FunctionPass {
 public:
   std::string_view name() const override { return "constfold"; }

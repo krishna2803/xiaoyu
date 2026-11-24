@@ -46,6 +46,7 @@ constexpr int digit_value(char c, int radix) {
   return value;
 }
 
+// a type suffix on a number literal
 struct Suffix {
   std::string_view text;
   bool floating;
@@ -198,6 +199,7 @@ Token Lexer::lex_identifier() {
   return make_token(TokenKind::Identifier);
 }
 
+// digits in a radix with ' separators, reports missing or bad digits
 bool Lexer::lex_digits(int radix, bool required, std::string_view radix_name,
                        bool got_digit) {
   bool last_was_separator = false;
@@ -260,6 +262,7 @@ bool Lexer::lex_exponent() {
   return lex_digits(10, true, "exponent");
 }
 
+// an i32 / u8 / f64 style suffix right after a number
 bool Lexer::lex_suffix(bool &is_float) {
   if (!is_ident_start(peek())) {
     return true;
@@ -303,6 +306,7 @@ bool Lexer::lex_suffix(bool &is_float) {
   return false;
 }
 
+// ints with 0x/0o/0b prefixes, floats with . and exponents, then the suffix
 Token Lexer::lex_number() {
   bool is_float = false;
 
@@ -404,6 +408,7 @@ Token Lexer::lex_string() {
   return {};
 }
 
+// a character literal: one ascii char or one escape
 Token Lexer::lex_char() {
   std::size_t length = 0;
   bool valid = true;
@@ -483,6 +488,7 @@ Token Lexer::next_token() {
   return token;
 }
 
+// one token, maximal munch for the operators
 Token Lexer::lex_token() {
   char c = advance();
   switch (c) {

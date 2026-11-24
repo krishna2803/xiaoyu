@@ -13,6 +13,7 @@ using xiaoyu::optim::Dce;
 
 namespace {
 
+// whether dce changed anything, and the printed result
 struct Result {
   bool changed = false;
   std::string text;

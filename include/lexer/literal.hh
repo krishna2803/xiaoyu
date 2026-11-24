@@ -9,12 +9,14 @@
 
 namespace xiaoyu {
 
+// value of an int literal, plus its suffix and whether it overflowed
 struct IntLiteralValue {
   std::uint64_t value = 0;
   std::string_view suffix;
   bool overflow = false;
 };
 
+// value of a float literal and its suffix
 struct FloatLiteralValue {
   double value = 0.0;
   std::string_view suffix;

@@ -13,11 +13,13 @@
 
 namespace xiaoyu {
 
+// the tree plus every syntax error
 struct ParseResult {
   Program program;
   std::vector<Diagnostic> errors;
 };
 
+// recursive descent, one parse_ function per grammar rule
 class Parser {
 public:
   Parser(const std::vector<Token> &tokens, std::string_view filename);

@@ -76,6 +76,7 @@ void Emitter::emit_phi_moves(const ir::BasicBlock &block) {
   }
 }
 
+// hands each instruction to its emit_ function
 void Emitter::emit_instruction(const ir::Instruction &inst,
                                const ir::BasicBlock *next) {
   switch (inst.opcode) {
@@ -186,6 +187,7 @@ void Emitter::emit_store(const ir::Instruction &inst) {
   emit("{} {}, 0({})", op, src, use(pointer, "t1"));
 }
 
+// address math, constant offsets folded into one addi
 void Emitter::emit_gep(const ir::Instruction &inst) {
   std::string_view current = use(inst.operands[0], "t0");
   const ir::Type *type = inst.allocated;
@@ -252,6 +254,7 @@ std::string_view immediate_form(std::string_view op) {
 
 } // namespace
 
+// int ops, w forms for i32, immediates when the constant fits
 void Emitter::emit_int_binary(const ir::Instruction &inst) {
   unsigned bits = int_bits(inst.type);
   bool word = bits == 32;
@@ -349,6 +352,7 @@ void Emitter::emit_int_binary(const ir::Instruction &inst) {
   commit(&inst, dst, word);
 }
 
+// float ops, frem goes to fmod
 void Emitter::emit_fp_binary(const ir::Instruction &inst) {
   std::string_view suffix = fp_suffix(inst.type);
   if (inst.opcode == Opcode::FNeg) {
@@ -436,6 +440,7 @@ void Emitter::emit_icmp(const ir::Instruction &inst) {
   commit(&inst, d, true);
 }
 
+// fcmp predicates from feq/flt/fle, unordered ones negated
 void Emitter::emit_fcmp(const ir::Instruction &inst) {
   std::string_view s = fp_suffix(inst.operands[0]->type);
   load_fp("ft0", inst.operands[0]);
@@ -513,6 +518,7 @@ void Emitter::emit_fcmp(const ir::Instruction &inst) {
   store_bits("t0", &inst);
 }
 
+// int and float conversions
 void Emitter::emit_cast(const ir::Instruction &inst) {
   const ir::Value *value = inst.operands[0];
   const ir::Type *from = value->type;

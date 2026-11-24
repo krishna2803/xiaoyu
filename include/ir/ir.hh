@@ -14,6 +14,7 @@
 
 namespace xiaoyu::ir {
 
+// the kinds of ir types, same set llvm has minus vectors
 enum class TypeKind {
   Void,
   Int,
@@ -26,6 +27,7 @@ enum class TypeKind {
   Fun
 };
 
+// one ir type, fields only matter for the kinds that use them
 struct Type {
   TypeKind kind = TypeKind::Void;
   unsigned bits = 0;
@@ -53,6 +55,7 @@ struct Type {
   bool is_aggregate() const { return is_array() || is_struct(); }
 };
 
+// owns every type and hands out the same pointer for the same type
 class TypeTable {
 public:
   TypeTable();
@@ -102,6 +105,7 @@ struct BasicBlock;
 struct Function;
 struct Module;
 
+// what a Value really is, used instead of dynamic_cast
 enum class ValueKind {
   Argument,
   Instruction,
@@ -116,6 +120,7 @@ enum class ValueKind {
   Bytes,
 };
 
+// base of everything an instruction can use as an operand
 struct Value {
   Value(ValueKind kind, const Type *type, std::string name = {})
       : kind(kind), type(type), name(std::move(name)) {}
@@ -141,6 +146,7 @@ struct Constant : Value {
   std::string bytes;
 };
 
+// a function parameter
 struct Argument : Value {
   Argument(const Type *type, std::string name, unsigned index)
       : Value(ValueKind::Argument, type, std::move(name)), index(index) {}
@@ -148,6 +154,7 @@ struct Argument : Value {
   unsigned index;
 };
 
+// every instruction the reader, passes and backend know about
 enum class Opcode {
   Alloca,
   Load,
@@ -203,6 +210,7 @@ enum class Opcode {
   Unreachable,
 };
 
+// icmp and fcmp predicates, the F ones are the unordered float versions
 enum class Predicate {
   Eq,
   Ne,
@@ -263,6 +271,7 @@ struct Instruction : Value {
   bool is_terminator() const { return opcode >= Opcode::Ret; }
 };
 
+// a list of instructions ending in a terminator
 struct BasicBlock {
   std::string name;
   std::vector<std::unique_ptr<Instruction>> instructions;
@@ -271,6 +280,7 @@ struct BasicBlock {
   const Instruction *terminator() const;
 };
 
+// a defined or declared function
 struct Function : Value {
   Function(const Type *ptr, std::string name)
       : Value(ValueKind::Function, ptr, std::move(name)) {}
@@ -283,6 +293,7 @@ struct Function : Value {
   Module *parent = nullptr;
 };
 
+// a global variable or constant
 struct Global : Value {
   Global(const Type *ptr, std::string name)
       : Value(ValueKind::Global, ptr, std::move(name)) {}
@@ -295,6 +306,7 @@ struct Global : Value {
   std::uint64_t align = 0;
 };
 
+// a whole .ll file
 struct Module {
   std::string source_filename;
   std::string triple;

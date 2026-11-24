@@ -174,6 +174,7 @@ void print_usage() {
                "passes too.\n";
 }
 
+// reads the flags, checks they make sense together
 std::optional<Options> parse_options(int argc, char **argv) {
   Options options;
   for (int i = 1; i < argc; ++i) {
@@ -244,6 +245,7 @@ std::optional<Options> parse_options(int argc, char **argv) {
   return options;
 }
 
+// runs the stages up to whatever the flags asked for
 int run(const Options &options) {
   if (options.help) {
     print_usage();

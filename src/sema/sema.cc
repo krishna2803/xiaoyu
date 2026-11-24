@@ -29,6 +29,7 @@ bool is_reserved_function_name(std::string_view name) {
          std::ranges::find(kRuntimeSymbols, name) != kRuntimeSymbols.end();
 }
 
+// the type for a primitive type keyword
 const Type *primitive_type(const TypeContext &types, TokenKind kind) {
   switch (kind) {
   case TokenKind::KwI8:
@@ -186,6 +187,7 @@ void Sema::define_struct(const StructEntry &entry) {
   }
 }
 
+// dfs over struct fields, a struct reached again by value is a cycle
 void Sema::check_struct_cycles(const std::vector<StructEntry> &structs) {
   enum class State { Visiting, Done };
   std::unordered_map<const Type *, State> states;
@@ -284,6 +286,7 @@ void Sema::check_function(FunDecl &fun) {
   }
 }
 
+// a written type into a real one, arrays need a known length
 const Type *Sema::resolve_type(const TypeExpr &type, bool allow_unsized) {
   const Type *base = nullptr;
   switch (type.kind) {
@@ -386,6 +389,7 @@ bool Sema::check_stmt(Stmt &stmt) {
                     stmt.data);
 }
 
+// let: type from the annotation, the initializer or both
 bool Sema::check_stmt(Stmt &, Stmt::Let &node) {
   const Type *annotated = nullptr;
   if (node.type) {
@@ -455,6 +459,7 @@ bool Sema::check_stmt(Stmt &, Stmt::Loop &node) {
   return !node.until && !has_break;
 }
 
+// an arm value has to fit the scrutinee and appear only once
 bool Sema::check_match_arm(Stmt::MatchArm &arm, const Type *scrutinee) {
   const Token &pattern = arm.pattern;
   if (pattern.kind == TokenKind::Identifier && pattern.lexeme == "_") {
@@ -493,6 +498,7 @@ bool Sema::check_match_arm(Stmt::MatchArm &arm, const Type *scrutinee) {
   return true;
 }
 
+// match on ints or enums, enums without _ must list every variant
 bool Sema::check_stmt(Stmt &stmt, Stmt::Match &node) {
   const Type *type = check_expr(node.scrutinee);
   if (type != nullptr && !type->is_enum() && !type->is_int()) {

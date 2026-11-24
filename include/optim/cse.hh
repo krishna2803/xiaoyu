@@ -6,6 +6,7 @@
 
 namespace xiaoyu::optim {
 
+// common subexpression elimination pass, see cse.cc
 class Cse : public FunctionPass {
 public:
   std::string_view name() const override { return "cse"; }

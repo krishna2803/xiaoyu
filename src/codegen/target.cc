@@ -23,6 +23,7 @@
 
 namespace xiaoyu {
 
+// the triple and the target machine behind Target
 struct Target::Impl {
   std::string triple;
   std::unique_ptr<llvm::TargetMachine> machine;
@@ -33,6 +34,7 @@ Target::Target(Target &&) noexcept = default;
 Target &Target::operator=(Target &&) noexcept = default;
 Target::~Target() = default;
 
+// looks up the target for a triple, rv64gc and lp64d for riscv64
 std::optional<Target> Target::create(std::string_view name,
                                      std::string &error) {
   llvm::InitializeAllTargetInfos();

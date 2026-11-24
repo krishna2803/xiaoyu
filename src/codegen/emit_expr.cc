@@ -149,6 +149,7 @@ llvm::Value *Generator::value(const Expr &expr, const Expr::Binary &node) {
   return emit_arithmetic(node.op, lhs, rhs, expr.type);
 }
 
+// picks the llvm instruction for an arithmetic operator by type and signedness
 llvm::Value *Generator::emit_arithmetic(BinOp op, llvm::Value *lhs,
                                         llvm::Value *rhs, const Type *type) {
   bool is_float = type->is_float();
@@ -191,6 +192,7 @@ llvm::Value *Generator::emit_arithmetic(BinOp op, llvm::Value *lhs,
   }
 }
 
+// picks the icmp or fcmp predicate for a comparison
 llvm::Value *Generator::emit_comparison(BinOp op, llvm::Value *lhs,
                                         llvm::Value *rhs, const Type *type) {
   using Predicate = llvm::CmpInst::Predicate;

@@ -28,6 +28,7 @@ static_assert(keyword_kind("free") == TokenKind::KwFree);
 
 namespace {
 
+// kind and text a test expects for one token
 struct Expect {
   TokenKind kind;
   std::string_view lexeme;

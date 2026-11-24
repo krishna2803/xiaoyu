@@ -9,6 +9,7 @@
 
 namespace xiaoyu::riscv {
 
+// backend switches, only register allocation for now
 struct Options {
   bool allocate_registers = true;
 };

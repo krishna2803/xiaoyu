@@ -25,6 +25,7 @@ std::vector<Interval> live_intervals(const ir::Function &function);
 // results, not allocas or structs
 bool can_allocate(const ir::Value *value);
 
+// register for each allocated value, and the registers to save
 struct Allocation {
   std::unordered_map<const ir::Value *, std::string_view> registers;
   std::vector<std::string_view> used;

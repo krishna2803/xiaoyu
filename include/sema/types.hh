@@ -12,6 +12,7 @@
 
 namespace xiaoyu {
 
+// kinds of xiaoyu types
 enum class TypeKind {
   Void,
   Bool,
@@ -29,11 +30,13 @@ enum class IntKind { I8, I16, I32, I64, Isize, U8, U16, U32, U64, Usize, Byte };
 
 struct Type;
 
+// one struct field with its resolved type
 struct StructField {
   std::string name;
   const Type *type = nullptr;
 };
 
+// one xiaoyu type, fields only matter for the kinds that use them
 struct Type {
   TypeKind kind = TypeKind::Void;
 
@@ -66,6 +69,7 @@ struct Type {
   bool is_enum() const { return kind == TypeKind::Enum; }
 };
 
+// owns every type, the same type always comes back as the same pointer
 class TypeContext {
 public:
   explicit TypeContext(unsigned pointer_bits);

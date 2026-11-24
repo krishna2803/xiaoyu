@@ -18,6 +18,7 @@ namespace xiaoyu {
 
 class Target;
 
+// walks the checked ast and builds llvm ir with IRBuilder
 class Generator {
 public:
   Generator(llvm::LLVMContext &context, const Target &target,
@@ -28,6 +29,7 @@ public:
 private:
   enum class Runtime { Printf, Scanf, Malloc, Calloc, Free };
 
+  // where break and continue jump
   struct LoopTargets {
     llvm::BasicBlock *next = nullptr;
     llvm::BasicBlock *exit = nullptr;

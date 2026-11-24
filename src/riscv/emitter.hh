@@ -25,11 +25,13 @@ struct ArgLocation {
   unsigned index = 0;
 };
 
+// where every argument of a call goes and how much stack it needs
 struct CallLayout {
   std::vector<ArgLocation> args;
   std::uint64_t stack_size = 0;
 };
 
+// turns one ir::Module into rv64 assembly text
 class Emitter {
 public:
   Emitter(const ir::Module &module, Options options)

@@ -121,6 +121,7 @@ const Type *Sema::check_expr(Expr &expr, const Type *expected) {
   return expr.type;
 }
 
+// literals take the expected type when one is given
 const Type *Sema::check(Expr &expr, Expr::Literal &node, const Type *expected) {
   const Type *byte = types_.int_type(IntKind::Byte);
   switch (node.token.kind) {
@@ -173,6 +174,7 @@ const Type *Sema::check(Expr &expr, Expr::Literal &node, const Type *expected) {
   }
 }
 
+// an int literal has to fit the type it ends up with
 const Type *Sema::check_int_literal(Expr &expr, Expr::Literal &node,
                                     const Type *expected, bool negated) {
   IntLiteralValue literal = decode_int_literal(node.token.lexeme);
@@ -295,6 +297,7 @@ const Type *Sema::check_operands(Expr &left, Expr &right,
   return nullptr;
 }
 
+// -, !, ~, & and *
 const Type *Sema::check(Expr &expr, Expr::Unary &node, const Type *expected) {
   Expr &operand = *node.operand;
   switch (node.op) {
@@ -367,6 +370,7 @@ const Type *Sema::check(Expr &, Expr::Ternary &node, const Type *expected) {
   return check_operands(*node.then_expr, *node.else_expr, expected);
 }
 
+// calls to functions, function values and builtins
 const Type *Sema::check(Expr &expr, Expr::Call &node, const Type *) {
   if (auto builtin = builtin_callee(*node.callee)) {
     node.builtin = builtin;
@@ -493,6 +497,7 @@ const Type *Sema::check(Expr &expr, Expr::Index &node, const Type *) {
   return nullptr;
 }
 
+// struct fields, through refs too, and enum variants
 const Type *Sema::check(Expr &expr, Expr::Field &node, const Type *) {
   auto *base_name = std::get_if<Expr::Name>(&node.base->data);
   if (base_name != nullptr && !is_shadowed(base_name->name)) {
@@ -600,6 +605,7 @@ const Type *Sema::check(Expr &expr, Expr::StructLit &node, const Type *) {
   return type;
 }
 
+// array literal, element type from the context or the first element
 const Type *Sema::check(Expr &expr, Expr::ArrayLit &node,
                         const Type *expected) {
   if (node.elements.empty()) {

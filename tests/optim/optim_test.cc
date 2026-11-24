@@ -43,6 +43,7 @@ public:
   int calls = 0;
 };
 
+// logs its name when it runs, to check the order
 class Record : public Pass {
 public:
   Record(std::vector<std::string> &log, std::string name)

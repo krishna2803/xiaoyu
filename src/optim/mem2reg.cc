@@ -143,6 +143,7 @@ std::unordered_set<const BasicBlock *> Promoter::live_in(unsigned var) const {
   return live;
 }
 
+// inserts phis at the iterated dominance frontier where the variable is live
 void Promoter::place_phis() {
   for (unsigned var = 0; var < allocas_.size(); ++var) {
     std::unordered_set<const BasicBlock *> live = live_in(var);
@@ -184,6 +185,7 @@ void Promoter::place_phis() {
   }
 }
 
+// walks the dominator tree replacing loads with the current value
 void Promoter::rename() {
   std::vector<Value *> start;
   for (const Instruction *alloca : allocas_) {

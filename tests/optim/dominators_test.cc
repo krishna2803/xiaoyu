@@ -14,6 +14,7 @@ using xiaoyu::optim::DominatorTree;
 
 namespace {
 
+// a parsed module plus a way to look blocks up by name
 struct Fixture {
   std::unique_ptr<Module> module;
   const BasicBlock *block(std::string_view name) const {

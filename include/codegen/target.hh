@@ -14,6 +14,7 @@ class Module;
 
 namespace xiaoyu {
 
+// the llvm target machine, only used for the triple and data layout
 class Target {
 public:
   static std::optional<Target> create(std::string_view triple,

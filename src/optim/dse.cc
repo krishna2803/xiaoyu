@@ -103,6 +103,7 @@ private:
   std::unordered_map<const Value *, std::optional<Place>> places_;
 };
 
+// which local and byte a pointer points at, if it is one we track
 std::optional<Place> Eliminator::place(const Value *pointer) {
   if (auto it = places_.find(pointer); it != places_.end()) {
     return it->second;
@@ -141,6 +142,7 @@ std::optional<Place> Eliminator::place(const Value *pointer) {
   return result;
 }
 
+// allocas whose address only goes into loads, stores and geps
 void Eliminator::find_locals() {
   std::unordered_set<const Instruction *> escaped;
   for (const auto &block : function_.blocks) {
@@ -208,6 +210,7 @@ bool Eliminator::step(const Instruction &inst, Live &live) {
   return dead;
 }
 
+// liveness until it settles, then a last walk that drops dead stores
 bool Eliminator::run() {
   find_locals();
   if (locals_.empty()) {
