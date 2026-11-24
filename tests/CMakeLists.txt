@@ -68,7 +68,8 @@ endif()
 set(XIAOYU_IR_DIR ${CMAKE_BINARY_DIR}/ir)
 file(MAKE_DIRECTORY ${XIAOYU_IR_DIR})
 
-file(GLOB CODEGEN_FILES ${CMAKE_CURRENT_SOURCE_DIR}/codegen/*.xy)
+file(GLOB CODEGEN_FILES ${CMAKE_CURRENT_SOURCE_DIR}/codegen/*.xy
+  ${CMAKE_SOURCE_DIR}/examples/*.xy)
 foreach(sample ${CODEGEN_FILES})
   get_filename_component(name "${sample}" NAME_WE)
   add_test(
@@ -155,6 +156,7 @@ file(MAKE_DIRECTORY ${XIAOYU_ASM_DIR} ${XIAOYU_LLVM_ASM_DIR}
 
 file(GLOB RISCV_FILES
   ${CMAKE_CURRENT_SOURCE_DIR}/codegen/*.xy
+  ${CMAKE_SOURCE_DIR}/examples/*.xy
   ${CMAKE_CURRENT_SOURCE_DIR}/backend/*.ll
 )
 foreach(sample ${RISCV_FILES})

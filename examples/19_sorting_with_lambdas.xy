@@ -1,0 +1,39 @@
+// one insertion sort, three orders, picked by passing a function
+import io;
+
+fun sort(values: ref i32, count: i32, before: fun(i32, i32) -> bool) {
+  let mut i = 1;
+  loop until i >= count {
+    let item = values[i];
+    let mut j = i - 1;
+    loop until j < 0 || !before(item, values[j]) {
+      values[j + 1] = values[j];
+      j -= 1;
+    }
+    values[j + 1] = item;
+    i += 1;
+  }
+}
+
+fun print(values: ref i32, count: i32) {
+  let mut i = 0;
+  loop until i == count {
+    cwrite values[i] " ";
+    i += 1;
+  }
+  cwriteln();
+}
+
+fun abs(x: i32) -> i32 {
+  return x < 0 ? -x : x;
+}
+
+fun main {
+  let mut data = [5, -12, 3, 0, -1, 8, 7, -6];
+  sort(&data, 8, fun (a: i32, b: i32) -> bool { return a < b; });
+  print(&data, 8);
+  sort(&data, 8, fun (a: i32, b: i32) -> bool { return a > b; });
+  print(&data, 8);
+  sort(&data, 8, fun (a: i32, b: i32) -> bool { return abs(a) < abs(b); });
+  print(&data, 8);
+}

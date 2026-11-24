@@ -1,0 +1,15 @@
+// reading input with cread, it returns how many values it read
+import io;
+
+fun main {
+  let mut name: [byte; 32];
+  let mut age: i32;
+  let mut height: f64;
+  cwrite "name, age and height: ";
+  if cread name age height == 3 {
+    cwriteln "hello " name ", in ten years you will be " (age + 10);
+    cwriteln "height in cm: " (height * 100.0);
+  } else {
+    cwriteln "could not read all three";
+  }
+}

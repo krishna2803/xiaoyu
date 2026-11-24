@@ -1,0 +1,13 @@
+// conversions with as
+import io;
+
+fun main {
+  let f: f64 = 3.99;
+  let neg: f64 = -2.7;
+  cwriteln (f as i32) " " (neg as i32);          // round toward zero
+  cwriteln (300 as u8) " " (-1 as u32);          // truncate / reinterpret
+  cwriteln ('A' as i32) " " (66 as byte);        // chars are numbers
+  cwriteln (true as i32) " " (7 as f64 / 2.0);
+  let big: i64 = 5'000'000'000;
+  cwriteln (big as i32) " " (big as f32);
+}

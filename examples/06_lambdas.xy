@@ -1,0 +1,44 @@
+// lambdas and functions as values
+import io;
+
+fun apply(f: fun(i32) -> i32, value: i32) -> i32 {
+  return f(value);
+}
+
+fun twice(f: fun(i32) -> i32, value: i32) -> i32 {
+  return f(f(value));
+}
+
+fun map(values: ref i32, count: i32, f: fun(i32) -> i32) {
+  let mut i = 0;
+  loop until i == count {
+    values[i] = f(values[i]);
+    i += 1;
+  }
+}
+
+fun negate(x: i32) -> i32 {
+  return -x;
+}
+
+fun main {
+  let square = fun (x: i32) -> i32 { return x * x; };
+  let add_ten = fun (x: i32) -> i32 { return x + 10; };
+  let hello = fun () { cwriteln "a lambda with no parameters"; };
+  hello();
+
+  cwriteln apply(square, 7) " " apply(negate, 7) " " twice(add_ten, 1);
+  cwriteln apply(fun (x: i32) -> i32 { return x * 3; }, 5);
+
+  let ops: [fun(i32) -> i32; 3] = [square, add_ten, negate];
+  let mut i = 0;
+  loop until i == 3 {
+    cwrite ops[i](4) " ";
+    i += 1;
+  }
+  cwriteln();
+
+  let mut data = [1, 2, 3, 4];
+  map(&data, 4, square);
+  cwriteln data[0] " " data[1] " " data[2] " " data[3];
+}

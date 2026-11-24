@@ -1,0 +1,41 @@
+// dynamic memory: new, free, heap arrays and a linked list
+import io;
+
+struct node {
+  value: i32;
+  next: opt ref node;
+}
+
+fun main {
+  let n = 6;
+  let squares = new [i64; n];      // n zeroed i64s, as ref i64
+  let mut i = 0;
+  loop until i == n {
+    squares[i] = (i * i) as i64;
+    i += 1;
+  }
+  cwriteln "squares[5] = " squares[5];
+  free squares;
+
+  // build 3 -> 2 -> 1 by pushing on the front
+  let mut list: opt ref node = nil;
+  let mut k = 1;
+  loop until k > 3 {
+    list = new node { k, list };
+    k += 1;
+  }
+
+  let mut cursor = list;
+  loop until cursor == nil {
+    cwrite cursor.value " ";
+    let next = cursor.next;
+    free cursor;
+    cursor = next;
+  }
+  cwriteln();
+
+  let one = new i32;               // a single zeroed value
+  *one = 99;
+  cwriteln (*one);
+  free one;
+}

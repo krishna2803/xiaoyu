@@ -1,0 +1,40 @@
+// functions, return types, mut parameters, juxtaposition calls, recursion
+import io;
+
+fun add(a: i32, b: i32) -> i32 {
+  return a + b;
+}
+
+fun greet {                        // no parameters, no result
+  cwriteln "hello from greet";
+}
+
+fun clamp(mut value: i32, low: i32, high: i32) -> i32 {
+  if value < low {
+    value = low;                   // mut lets a parameter change
+  }
+  if value > high {
+    value = high;
+  }
+  return value;
+}
+
+fun factorial(n: u64) -> u64 {
+  return n <= 1 ? 1 : n * factorial(n - 1);
+}
+
+fun is_even(n: i32) -> bool {      // mutual recursion, any order works
+  return n == 0 ? true : is_odd(n - 1);
+}
+
+fun is_odd(n: i32) -> bool {
+  return n == 0 ? false : is_even(n - 1);
+}
+
+fun main {
+  greet();
+  cwriteln add(2, 3) " " (add 2 3);          // both are calls
+  cwriteln clamp(50, 0, 10) " " clamp(-4, 0, 10);
+  cwriteln "20! = " factorial(20);
+  cwriteln is_even(10) " " is_odd(7);
+}

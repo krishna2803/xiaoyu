@@ -1,0 +1,47 @@
+// fibonacci three ways: plain recursion, a loop, and memoised recursion
+import io;
+
+fun fib_recursive(n: i32) -> i64 {
+  if n < 2 {
+    return n as i64;
+  }
+  return fib_recursive(n - 1) + fib_recursive(n - 2);
+}
+
+fun fib_loop(n: i32) -> i64 {
+  let mut a: i64 = 0;
+  let mut b: i64 = 1;
+  let mut i = 0;
+  loop until i == n {
+    let next = a + b;
+    a = b;
+    b = next;
+    i += 1;
+  }
+  return a;
+}
+
+fun fib_memo(n: i32, memo: ref i64) -> i64 {
+  if n < 2 {
+    return n as i64;
+  }
+  if memo[n] != 0 {
+    return memo[n];
+  }
+  memo[n] = fib_memo(n - 1, memo) + fib_memo(n - 2, memo);
+  return memo[n];
+}
+
+fun main {
+  let mut i = 0;
+  loop until i == 10 {
+    cwrite fib_recursive(i) " ";
+    i += 1;
+  }
+  cwriteln();
+
+  cwriteln "fib(50) with a loop: " fib_loop(50);
+  let memo = new [i64; 91];
+  cwriteln "fib(90) memoised:    " fib_memo(90, memo);
+  free memo;
+}

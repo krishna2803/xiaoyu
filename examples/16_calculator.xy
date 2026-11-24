@@ -1,0 +1,42 @@
+// a calculator: reads "number op number" lines until the input ends
+import io;
+
+enum status { ok; division_by_zero; unknown_operator }
+
+struct result {
+  value: f64;
+  state: status;
+}
+
+fun calculate(a: f64, op: byte, b: f64) -> result {
+  match op {
+    '+' { return mut result { a + b, status.ok }; }
+    '-' { return mut result { a - b, status.ok }; }
+    '*' { return mut result { a * b, status.ok }; }
+    '/' {
+      if b == 0.0 {
+        return mut result { 0.0, status.division_by_zero };
+      }
+      return mut result { a / b, status.ok };
+    }
+    '%' { return mut result { a % b, status.ok }; }
+    _ { return mut result { 0.0, status.unknown_operator }; }
+  }
+}
+
+fun main {
+  let mut a: f64;
+  let mut op: byte;
+  let mut b: f64;
+  let mut count = 0;
+  loop until cread a op b != 3 {
+    let r = calculate(a, op, b);
+    count += 1;
+    match r.state {
+      ok { cwriteln a " " op " " b " = " r.value; }
+      division_by_zero { cwriteln a " " op " " b " : division by zero"; }
+      unknown_operator { cwriteln "unknown operator " op; }
+    }
+  }
+  cwriteln count " calculations";
+}

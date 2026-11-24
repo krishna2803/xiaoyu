@@ -1,0 +1,77 @@
+// a binary search tree on the heap: insert, search, in-order walk,
+// height, and freeing every node
+import io;
+
+struct node {
+  value: i32;
+  left: opt ref node;
+  right: opt ref node;
+}
+
+fun insert(root: opt ref node, value: i32) -> ref node {
+  if root == nil {
+    return new node { value, nil, nil };
+  }
+  let n = root as ref node;
+  if value < n.value {
+    n.left = insert(n.left, value);
+  } elif value > n.value {
+    n.right = insert(n.right, value);
+  }
+  return n;
+}
+
+fun contains(root: opt ref node, value: i32) -> bool {
+  let mut cursor = root;
+  loop until cursor == nil {
+    if value == cursor.value {
+      return true;
+    }
+    cursor = value < cursor.value ? cursor.left : cursor.right;
+  }
+  return false;
+}
+
+fun print_in_order(root: opt ref node) {
+  if root == nil {
+    return;
+  }
+  print_in_order(root.left);
+  cwrite root.value " ";
+  print_in_order(root.right);
+}
+
+fun height(root: opt ref node) -> i32 {
+  if root == nil {
+    return 0;
+  }
+  let l = height(root.left);
+  let r = height(root.right);
+  return 1 + (l > r ? l : r);
+}
+
+fun destroy(root: opt ref node) -> i32 {
+  if root == nil {
+    return 0;
+  }
+  let freed = destroy(root.left) + destroy(root.right);
+  free root;
+  return freed + 1;
+}
+
+fun main {
+  let values = [50, 30, 70, 20, 40, 60, 80, 35];
+  let mut tree: opt ref node = nil;
+  let mut i = 0;
+  loop until i == 8 {
+    tree = insert(tree, values[i]);
+    i += 1;
+  }
+
+  cwrite "sorted: ";
+  print_in_order(tree);
+  cwriteln();
+  cwriteln "has 35: " contains(tree, 35) ", has 36: " contains(tree, 36);
+  cwriteln "height: " height(tree);
+  cwriteln "freed " destroy(tree) " nodes";
+}

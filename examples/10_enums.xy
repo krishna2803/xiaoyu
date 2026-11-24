@@ -1,0 +1,32 @@
+// enums and exhaustive match
+import io;
+
+enum light { red; yellow; green }
+
+fun next(l: light) -> light {
+  match l {
+    red { return light.green; }
+    green { return light.yellow; }
+    yellow { return light.red; }
+  }
+}
+
+fun name(l: light) -> ref byte {
+  match l {
+    red { return "red"; }
+    yellow { return "yellow"; }
+    green { return "green"; }
+  }
+}
+
+fun main {
+  let mut l = light.red;
+  let mut step = 0;
+  loop until step == 4 {
+    cwrite name(l) " ";
+    l = next(l);
+    step += 1;
+  }
+  cwriteln();
+  cwriteln "green is number " (light.green as i32) ", 1 as light is " name(1 as light);
+}

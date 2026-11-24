@@ -1,0 +1,41 @@
+// if / elif / else and match
+import io;
+
+fun grade(score: i32) -> byte {
+  if score >= 90 {
+    return 'A';
+  } elif score >= 75 {
+    return 'B';
+  } elif score >= 50 {
+    return 'C';
+  } else {
+    return 'F';
+  }
+}
+
+fun day_name(day: i32) -> ref byte {
+  match day {
+    1 { return "monday"; }
+    6 { return "saturday"; }
+    7 { return "sunday"; }
+    _ { return "a weekday"; }
+  }
+}
+
+fun kind(c: byte) -> ref byte {
+  match c {
+    'a' { return "vowel"; }
+    'e' { return "vowel"; }
+    'i' { return "vowel"; }
+    'o' { return "vowel"; }
+    'u' { return "vowel"; }
+    ' ' { return "space"; }
+    _ { return "other"; }
+  }
+}
+
+fun main {
+  cwriteln grade(95) " " grade(80) " " grade(60) " " grade(10);
+  cwriteln day_name(1) ", " day_name(3) ", " day_name(7);
+  cwriteln kind('e') ", " kind('x') ", " kind(' ');
+}

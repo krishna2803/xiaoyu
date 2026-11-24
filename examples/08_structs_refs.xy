@@ -1,0 +1,45 @@
+// structs, nested structs, references, opt ref and nil
+import io;
+
+struct point {
+  x: i32;
+  y: i32;
+}
+
+struct rect {
+  origin: point;
+  size: point;
+}
+
+fun area(r: rect) -> i32 {         // structs are passed by value
+  return r.size.x * r.size.y;
+}
+
+fun move_by(p: ref point, dx: i32, dy: i32) {
+  p.x += dx;                       // fields through a reference
+  p.y += dy;
+}
+
+fun swap(a: ref i32, b: ref i32) {
+  let t = *a;
+  *a = *b;
+  *b = t;
+}
+
+fun main {
+  let mut p = mut point { 1, 2 };
+  move_by(&p, 10, 20);
+  cwriteln "p = (" p.x ", " p.y ")";
+
+  let r = mut rect { mut point { 0, 0 }, mut point { 4, 5 } };
+  cwriteln "area " area(r);
+
+  let mut a = 1;
+  let mut b = 2;
+  swap(&a, &b);
+  cwriteln "a=" a " b=" b;
+
+  let maybe: opt ref i32 = nil;
+  let real: opt ref i32 = &a;
+  cwriteln (maybe == nil) " " (real == nil) " " (*(real as ref i32));
+}

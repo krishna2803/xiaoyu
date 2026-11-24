@@ -1,0 +1,44 @@
+// recursion: factorial, gcd, fast power, digit sum, towers of hanoi
+import io;
+
+fun factorial(n: u64) -> u64 {
+  if n <= 1 {
+    return 1;
+  }
+  return n * factorial(n - 1);
+}
+
+fun gcd(a: i32, b: i32) -> i32 {
+  return b == 0 ? a : gcd(b, a % b);
+}
+
+fun power(base: i64, exp: i32) -> i64 {
+  if exp == 0 {
+    return 1;
+  }
+  let half = power(base, exp / 2);
+  return exp % 2 == 0 ? half * half : half * half * base;
+}
+
+fun digit_sum(n: i32) -> i32 {
+  return n < 10 ? n : n % 10 + digit_sum(n / 10);
+}
+
+fun hanoi(disks: i32, from: byte, to: byte, via: byte) -> i32 {
+  if disks == 0 {
+    return 0;
+  }
+  let before = hanoi(disks - 1, from, via, to);
+  if disks == 3 {
+    cwriteln "move the biggest disk from " from " to " to;
+  }
+  return before + 1 + hanoi(disks - 1, via, to, from);
+}
+
+fun main {
+  cwriteln "10! = " factorial(10);
+  cwriteln "gcd(84, 36) = " gcd(84, 36);
+  cwriteln "3^20 = " power(3, 20);
+  cwriteln "digit sum of 98765 = " digit_sum(98765);
+  cwriteln "hanoi with 3 disks takes " hanoi(3, 'A', 'C', 'B') " moves";
+}

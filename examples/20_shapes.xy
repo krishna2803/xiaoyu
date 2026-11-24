@@ -1,0 +1,47 @@
+// structs, enums, match, floats and arrays together
+import io;
+
+enum kind { circle; rectangle; triangle }
+
+struct shape {
+  what: kind;
+  a: f64;
+  b: f64;
+}
+
+fun area(s: shape) -> f64 {
+  match s.what {
+    circle { return 3.14159265 * s.a * s.a; }
+    rectangle { return s.a * s.b; }
+    triangle { return 0.5 * s.a * s.b; }
+  }
+}
+
+fun name(k: kind) -> ref byte {
+  match k {
+    circle { return "circle"; }
+    rectangle { return "rectangle"; }
+    triangle { return "triangle"; }
+  }
+}
+
+fun main {
+  let shapes: [shape; 3] = [
+    mut shape { kind.circle, 1.5, 0.0 },
+    mut shape { kind.rectangle, 3.0, 4.0 },
+    mut shape { kind.triangle, 6.0, 2.5 },
+  ];
+  let mut total: f64 = 0.0;
+  let mut largest = 0;
+  let mut i = 0;
+  loop until i == 3 {
+    let a = area(shapes[i]);
+    cwriteln name(shapes[i].what) ": " a;
+    total += a;
+    if a > area(shapes[largest]) {
+      largest = i;
+    }
+    i += 1;
+  }
+  cwriteln "total " total ", largest is the " name(shapes[largest].what);
+}

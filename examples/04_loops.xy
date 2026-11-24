@@ -1,0 +1,70 @@
+// every kind of loop: loop until, loop with break, continue, nested,
+// counting down, run-at-least-once, and returning from inside a loop
+import io;
+
+fun first_multiple(of: i32, above: i32) -> i32 {
+  let mut n = above + 1;
+  loop {
+    if n % of == 0 {
+      return n;                    // leaves the loop and the function
+    }
+    n += 1;
+  }
+}
+
+fun main {
+  // a while loop: loop until <condition is true>
+  let mut i = 0;
+  loop until i == 5 {
+    cwrite i " ";
+    i += 1;
+  }
+  cwriteln();
+
+  // counting down
+  let mut n = 5;
+  loop until n == 0 {
+    cwrite n " ";
+    n -= 1;
+  }
+  cwriteln "liftoff";
+
+  // an endless loop with break and continue
+  let mut k = 0;
+  let mut odd_sum = 0;
+  loop {
+    k += 1;
+    if k > 10 {
+      break;
+    }
+    if k % 2 == 0 {
+      continue;
+    }
+    odd_sum += k;
+  }
+  cwriteln "odd sum " odd_sum;
+
+  // runs at least once, like do-while
+  let mut tries = 0;
+  loop {
+    tries += 1;
+    if tries >= 1 {
+      break;
+    }
+  }
+  cwriteln "tries " tries;
+
+  // nested loops: a small multiplication table
+  let mut row = 1;
+  loop until row > 3 {
+    let mut col = 1;
+    loop until col > 3 {
+      cwrite (row * col) "\t";
+      col += 1;
+    }
+    cwriteln();
+    row += 1;
+  }
+
+  cwriteln "first multiple of 7 above 20: " first_multiple(7, 20);
+}

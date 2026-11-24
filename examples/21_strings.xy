@@ -1,0 +1,79 @@
+// working with byte arrays: reverse, palindrome, vowels, caesar cipher
+import io;
+
+fun length(text: ref byte) -> i32 {
+  let mut n = 0;
+  loop until text[n] == 0 {
+    n += 1;
+  }
+  return n;
+}
+
+fun reverse(text: ref byte) {
+  let mut i = 0;
+  let mut j = length(text) - 1;
+  loop until i >= j {
+    let t = text[i];
+    text[i] = text[j];
+    text[j] = t;
+    i += 1;
+    j -= 1;
+  }
+}
+
+fun is_palindrome(text: ref byte) -> bool {
+  let mut i = 0;
+  let mut j = length(text) - 1;
+  loop until i >= j {
+    if text[i] != text[j] {
+      return false;
+    }
+    i += 1;
+    j -= 1;
+  }
+  return true;
+}
+
+fun count_vowels(text: ref byte) -> i32 {
+  let mut count = 0;
+  let mut i = 0;
+  loop until text[i] == 0 {
+    match text[i] {
+      'a' { count += 1; }
+      'e' { count += 1; }
+      'i' { count += 1; }
+      'o' { count += 1; }
+      'u' { count += 1; }
+      _ {}
+    }
+    i += 1;
+  }
+  return count;
+}
+
+fun caesar(text: ref byte, shift: i32) {
+  let mut i = 0;
+  loop until text[i] == 0 {
+    let c = text[i];
+    if c >= 'a' && c <= 'z' {
+      let offset = ((c - 'a') as i32 + shift) % 26;
+      text[i] = 'a' + offset as byte;
+    }
+    i += 1;
+  }
+}
+
+fun main {
+  let mut word: [byte; 32] = "compiler";
+  reverse(&word);
+  cwriteln "reversed: " word;
+  cwriteln "racecar is a palindrome: " is_palindrome("racecar");
+  cwriteln "xiaoyu is a palindrome: " is_palindrome("xiaoyu");
+  cwriteln "vowels in education: " count_vowels("education");
+
+  let mut secret: [byte; 32] = "hello world";
+  caesar(&secret, 3);
+  cwriteln "caesar +3: " secret;
+  caesar(&secret, 23);
+  cwriteln "and back:  " secret;
+}

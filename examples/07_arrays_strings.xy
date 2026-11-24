@@ -1,0 +1,41 @@
+// arrays, 2d arrays, byte arrays and strings
+import io;
+
+fun sum(values: ref i32, count: i32) -> i32 {
+  let mut total = 0;
+  let mut i = 0;
+  loop until i == count {
+    total += values[i];
+    i += 1;
+  }
+  return total;
+}
+
+fun length(text: ref byte) -> i32 {
+  let mut n = 0;
+  loop until text[n] == 0 {
+    n += 1;
+  }
+  return n;
+}
+
+fun main {
+  let mut primes = [2, 3, 5, 7, 11];
+  primes[0] = 1;
+  let copy = primes;               // arrays are values, this copies
+  primes[1] = 100;
+  cwriteln "sum " sum(&primes, 5) ", copy[1] is still " copy[1];
+
+  let zeros: [i32; 4];             // no initializer: all zero
+  cwriteln "zeros " zeros[0] zeros[3];
+
+  let grid: [[i32; 3]; 2] = [[1, 2, 3], [4, 5, 6]];
+  cwriteln "grid[1][2] = " grid[1][2];
+
+  let mut word: [byte; 16] = "xiaoyu";  // a mutable copy of the string
+  word[0] = 'X';
+  cwriteln word " has " length(&word) " letters";
+
+  let greeting = "hello";          // ref byte, read only
+  cwriteln greeting " starts with " greeting[0];
+}

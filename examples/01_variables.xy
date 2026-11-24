@@ -1,0 +1,26 @@
+// variables, types, literals, shadowing and scopes
+import io;
+
+fun main {
+  let answer = 42;                 // immutable, i32 by default
+  let mut count: u64 = 0;          // mutable, with a type
+  count += 1;
+
+  let big = 1'000'000;             // ' separates digits
+  let hex = 0xFF;
+  let bits = 0b1010;
+  let small = 7u8;                 // a suffix fixes the type
+  let pi: f64 = 3.14159;
+  let ratio = 0.5f32;
+  let letter = 'x';                // byte
+  let ok = true;
+  let word = "xiaoyu";             // ref byte
+
+  let answer = answer + 1;         // shadowing makes a new variable
+  {
+    let answer = "inner scope";
+    cwriteln answer;
+  }
+  cwriteln answer " " count " " big " " hex " " bits " " small;
+  cwriteln pi " " ratio " " letter " " ok " " word;
+}

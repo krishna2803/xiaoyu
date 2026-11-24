@@ -1,0 +1,41 @@
+// square roots with binary search: for floats, and the integer root
+import io;
+
+fun sqrt(x: f64) -> f64 {
+  let mut low: f64 = 0.0;
+  let mut high = x < 1.0 ? 1.0 : x;
+  let mut step = 0;
+  loop until step == 60 {          // each step halves the interval
+    let mid = (low + high) / 2.0;
+    if mid * mid > x {
+      high = mid;
+    } else {
+      low = mid;
+    }
+    step += 1;
+  }
+  return low;
+}
+
+// the biggest r with r * r <= n
+fun isqrt(n: i64) -> i64 {
+  let mut low: i64 = 0;
+  let mut high = n;
+  loop until low > high {
+    let mid = low + (high - low) / 2;
+    if mid * mid <= n {
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return high;
+}
+
+fun main {
+  cwriteln "sqrt(2)    = " sqrt(2.0);
+  cwriteln "sqrt(144)  = " sqrt(144.0);
+  cwriteln "sqrt(0.25) = " sqrt(0.25);
+  cwriteln "isqrt(1'000'000'007) = " isqrt(1'000'000'007);
+  cwriteln "isqrt(99) = " isqrt(99);
+}

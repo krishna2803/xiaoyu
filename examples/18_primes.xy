@@ -1,0 +1,31 @@
+// sieve of eratosthenes on a heap byte array
+import io;
+
+fun main {
+  let limit = 100;
+  let composite = new [byte; limit + 1];   // zeroed: all start as prime
+  let mut p = 2;
+  loop until p * p > limit {
+    if composite[p] == 0 {
+      let mut multiple = p * p;
+      loop until multiple > limit {
+        composite[multiple] = 1;
+        multiple += p;
+      }
+    }
+    p += 1;
+  }
+
+  let mut found = 0;
+  let mut n = 2;
+  loop until n > limit {
+    if composite[n] == 0 {
+      cwrite n " ";
+      found += 1;
+    }
+    n += 1;
+  }
+  cwriteln();
+  cwriteln found " primes up to " limit;
+  free composite;
+}
