@@ -1,0 +1,8 @@
+digraph G {
+  node [shape=box, fontname="Courier", fontsize=10, style=filled, fillcolor="#f7f7f7", color="#777777"]; edge [fontname="Helvetica", fontsize=9];
+  entry [label="entry:\l  br loop.cond\l"];
+  cond [label="loop.cond:\l  %i = phi [1, entry], [%3, body]\l  %total = phi [0, entry], [%2, body]\l  %0 = icmp sgt %i, %n\l  br %0, loop.end, loop.body\l", fillcolor="#eef3fb", color="#4a6fa5"];
+  body [label="loop.body:\l  %1 = mul %i, %i\l  %2 = add %total, %1\l  %3 = add %i, 1\l  br loop.cond\l"];
+  end [label="loop.end:\l  ret %total\l"];
+  entry -> cond; cond -> body [label="false"]; cond -> end [label="true"]; body -> cond [label="back edge", color="#b03a2e", fontcolor="#b03a2e"];
+}

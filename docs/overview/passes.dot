@@ -1,0 +1,9 @@
+digraph G {
+  rankdir=LR; node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#eef3fb", color="#4a6fa5"]; edge [color="#555555", fontname="Helvetica", fontsize=9];
+  in [label="ir::Module\n(from the reader)", shape=note, fillcolor="#fff8e1", color="#b08900"];
+  m2r [label="mem2reg\n(once)"];
+  subgraph cluster_r { label="Repeat: until a whole round changes nothing"; style=dashed; fontname="Helvetica"; fontsize=10; color="#b03a2e";
+    cf [label="constfold"]; cse [label="cse"]; dse [label="dse"]; dce [label="dce"]; cf -> cse -> dse -> dce; }
+  out [label="ir::Module\n(to the backend\nor the printer)", shape=note, fillcolor="#fff8e1", color="#b08900"];
+  in -> m2r -> cf; dce -> cf [label="changed?", constraint=false, color="#b03a2e"]; dce -> out [label="nothing changed"];
+}

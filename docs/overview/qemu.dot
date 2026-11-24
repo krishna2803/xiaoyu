@@ -1,0 +1,10 @@
+digraph G {
+  rankdir=TB; nodesep=0.4; ranksep=0.5;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13, fillcolor="#eef3fb", color="#4a6fa5"]; edge [color="#555555"];
+  s [label="program.s\n(xiaoyu -S)", shape=note, fillcolor="#fff8e1", color="#b08900"];
+  as [label="clang integrated assembler\n--target=riscv64-linux-gnu"]; o [label="program.o\nRISC-V ELF object", shape=note, fillcolor="#fff8e1", color="#b08900"];
+  ld [label="riscv64-linux-gnu-ld\ncrt1.o + libc.a + libm.a\n(-static -lm)"]; elf [label="program\nstatic riscv64 ELF", shape=note, fillcolor="#fff8e1", color="#b08900"];
+  q [label="qemu-riscv64\nTCG translates RISC-V blocks to x86-64\nsyscalls go to the host kernel"]; out [label="stdout", shape=plaintext, fontsize=13];
+  { rank=same; s; as; o; } { rank=same; ld; elf; q; out; }
+  s -> as -> o; o -> ld; ld -> elf -> q -> out;
+}

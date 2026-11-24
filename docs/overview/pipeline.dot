@@ -1,0 +1,19 @@
+digraph G {
+  rankdir=TB; nodesep=1.2; ranksep=0.32;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, fillcolor="#eef3fb", color="#4a6fa5", width=2.3, height=0.55];
+  edge [fontname="Helvetica", fontsize=10, color="#555555"];
+  src [label="program.xy", shape=note, fillcolor="#fff8e1", color="#b08900"];
+  lex [label="Lexer  (src/lexer)"]; parse [label="Parser  (src/parser)"]; sema [label="Sema  (src/sema)"];
+  irgen [label="IR generator  (src/codegen)\nllvm::IRBuilder", fillcolor="#fdecea", color="#b03a2e"];
+  ll [label="LLVM IR text (.ll)", shape=note, fillcolor="#fff8e1", color="#b08900"];
+  reader [label="IR reader  (src/ir)"]; optim [label="Passes  (src/optim)"]; rv [label="RISC-V backend  (src/riscv)\n+ register allocator"];
+  asm [label="program.s", shape=note, fillcolor="#fff8e1", color="#b08900"];
+  clang [label="clang -static\nassembler + linker", fillcolor="#eeeeee", color="#777777"];
+  elf [label="riscv64 ELF", shape=note, fillcolor="#fff8e1", color="#b08900"];
+  qemu [label="qemu-riscv64 (user mode)", fillcolor="#eeeeee", color="#777777"];
+  src -> lex [label=" characters"]; lex -> parse [label=" tokens"]; parse -> sema [label=" AST"];
+  sema -> irgen [label=" typed AST"]; irgen -> ll;
+  ll -> reader [constraint=false];
+  reader -> optim [label=" ir::Module"]; optim -> rv [label=" ir::Module"]; rv -> asm; asm -> clang; clang -> elf; elf -> qemu;
+  { rank=same; src; reader; }
+}

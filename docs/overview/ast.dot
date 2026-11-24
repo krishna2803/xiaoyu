@@ -1,0 +1,7 @@
+digraph G {
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#eef3fb", color="#4a6fa5"]; edge [color="#555555"];
+  s [label="Stmt::ExprStmt"]; a [label="Expr::Binary\nop = AddAssign\ntype = i32"];
+  l [label="Expr::Name \"total\"\ntarget = Variable*\ntype = i32"]; m [label="Expr::Binary\nop = Mul\ntype = i32"];
+  i1 [label="Expr::Name \"i\"\ntype = i32"]; i2 [label="Expr::Name \"i\"\ntype = i32"];
+  s -> a; a -> l [label=" left", fontname="Helvetica", fontsize=9]; a -> m [label=" right", fontname="Helvetica", fontsize=9]; m -> i1; m -> i2;
+}
